@@ -379,6 +379,20 @@
   // Колода лежит в app/data/deck.json, а не в базе пользователя: в облако уходит только прогресс по начатым карточкам.
   const STATIC = ['t', 'ru', 'ex', 'pos', 'dom', 'cef', 'src', 'acl', 'rec', 'exr', 'ex2', 'ex2r', 'f', 'b'];
   let DECKIDS = new Set();
+  // Объединить журналы (чтение, аудирование, письмо, разборы) и черновики из другой копии данных. true — если что-то добавилось.
+  function mergeLogs(into, from) {
+    let added = false;
+    Object.keys(into.profiles || {}).forEach((k) => {
+      const a = into.profiles[k], b = from.profiles && from.profiles[k]; if (!a || !b) return;
+      ['reads', 'listens', 'writes', 'reviews'].forEach((f) => {
+        if (!Array.isArray(b[f]) || !b[f].length) return; a[f] = Array.isArray(a[f]) ? a[f] : [];
+        const seen = new Set(a[f].map((x) => JSON.stringify(x)));
+        b[f].forEach((x) => { const key = JSON.stringify(x); if (!seen.has(key)) { seen.add(key); a[f].push(x); added = true; } });
+      });
+      if (b.drafts) { a.drafts = a.drafts || {}; Object.keys(b.drafts).forEach((id) => { if (!a.drafts[id] && b.drafts[id]) { a.drafts[id] = b.drafts[id]; added = true; } }); }
+    });
+    return added;
+  }
   function pack() {
     const out = { active: DB.active, profiles: {} };
     Object.keys(DB.profiles).forEach((k) => {
@@ -1374,6 +1388,9 @@
     else if (local && has(local.db)) { DB = local.db; upload = !offline && !(remote && has(remote.data)); }
     else if (has(legacy)) { DB = legacy; upload = true; }
     else DB = { profiles: {}, active: null };
+    // Копии с разных устройств (и с превью) не затирают друг друга: журналы результатов объединяются
+    const other = DB === (remote && remote.data) ? local && local.db : remote && remote.data;
+    if (has(other) && other !== DB && mergeLogs(DB, other)) upload = true;
     if (!DB.active || !DB.profiles[DB.active]) DB.active = Object.keys(DB.profiles)[0] || null;
     Object.keys(DB.profiles).forEach((k) => { ensureP(DB.profiles[k]); if (syncDeck(DB.profiles[k])) upload = true; });
     writeLocal(upload || offline); syncState = upload ? 'pending' : 'ok';
