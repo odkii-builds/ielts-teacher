@@ -83,11 +83,16 @@ window.Shelf = (function () {
       (x.access === 'locked' ? '<span class="lb-tag">' + LOCK + 'Закрыт</span>' : '<span class="lb-tag">' + tagOf(x) + '</span>') + '</div><div class="lb-body"><b>' + esc(x.title) + '</b><span>' + esc(sub) + '</span></div></button>';
   }
 
+  // Пройденный тест: зелёная обложка с галочкой и результат
+  const CHECK = '<svg viewBox="0 0 24 24" class="lb-ck"><path d="M5 12.5l4.2 4.2L19 7"/></svg>', GREEN = 'linear-gradient(135deg,#34d399,#16a34a)';
+  const doneCard = (sec, x) => sec === 'L'
+    ? '<a href="' + esc(x.href) + '" class="lb-row lb-done"><span class="lb-sq" style="background:' + GREEN + '">' + CHECK + '</span><span class="lb-rb"><b>' + esc(x.title) + '</b><span>' + esc(x.sub || '') + '</span></span><span class="lb-score">' + esc(x.tag) + '</span></a>'
+    : '<a href="' + esc(x.href) + '" class="lb-card lb-done"><div class="lb-art" style="background:' + GREEN + '">' + CHECK + '<i>№ ' + String(x.n).padStart(2, '0') + '</i><span class="lb-tag">' + esc(x.tag) + '</span></div><div class="lb-body"><b>' + esc(x.title) + '</b><span>Пройден · ответы сохранены</span></div></a>';
   const init = () => { if (!C) C = window.Ctx; if (!added) { document.head.appendChild(css); added = true; } };
   return {
     css: init,
     // items: { id, n, title, sub, href, tag?, meta:{topic,task,icon} }
-    grid: (sec, items) => { init(); SEC = sec; return '<div class="lb-grid' + (sec === 'L' ? ' lb-list' : '') + '">' + items.map((x) => card(Object.assign({ access: 'free' }, x)).replace(/<button class="(lb-[a-z]+)/, '<a href="' + esc(x.href) + '" class="$1').replace(/<\/button>$/, '</a>')).join('') + '</div>'; },
-    wCard: (o) => { init(); const prev = SEC; SEC = 'W'; const h = cardW({ id: o.id, n: o.n, title: o.title, tag: o.done ? 'Сделано' : '', meta: { task: o.task, icon: o.icon }, access: 'free' }, o.done ? 'prem' : '', o.sub); SEC = prev; return h.replace('<button class="lb-card', '<a href="#write/' + esc(o.id) + '" class="lb-card').replace(/<\/button>$/, '</a>'); }
+    grid: (sec, items) => { init(); SEC = sec; return '<div class="lb-grid' + (sec === 'L' ? ' lb-list' : '') + '">' + items.map((x) => x.done ? doneCard(sec, x) : card(Object.assign({ access: 'free' }, x)).replace(/<button class="(lb-[a-z]+)/, '<a href="' + esc(x.href) + '" class="$1').replace(/<\/button>$/, '</a>')).join('') + '</div>'; },
+    wCard: (o) => { init(); if (o.done) return doneCard('W', { href: '#write/' + o.id, n: o.n, title: o.title, tag: 'Сделано' }); const prev = SEC; SEC = 'W'; const h = cardW({ id: o.id, n: o.n, title: o.title, tag: o.done ? 'Сделано' : '', meta: { task: o.task, icon: o.icon }, access: 'free' }, o.done ? 'prem' : '', o.sub); SEC = prev; return h.replace('<button class="lb-card', '<a href="#write/' + esc(o.id) + '" class="lb-card').replace(/<\/button>$/, '</a>'); }
   };
 }());

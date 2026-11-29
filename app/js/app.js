@@ -965,7 +965,7 @@
     const p = P();
     const items = READ.tests.map((t, i) => {
       const n = t.groups.reduce((a, g) => a + g.items.length, 0); const rs = p.reads.filter((r) => r.id === t.id); const best = rs.length ? rs.reduce((a, r) => (r.raw > a.raw ? r : a)) : null;
-      return { id: t.id, n: i + 1, title: t.title, href: '#read/' + t.id, tag: best ? best.raw + '/' + best.total : '', sub: n + ' вопросов · ' + t.minutes + ' мин', meta: { topic: t.topic } };
+      return { id: t.id, n: i + 1, title: t.title, href: '#read/' + t.id, done: !!best, tag: best ? best.raw + '/' + best.total : '', sub: n + ' вопросов · ' + t.minutes + ' мин', meta: { topic: t.topic } };
     });
     const done = items.filter((x) => x.tag).length;
     let h = '<div class="lb-sec lb-sec-R">' + head('Чтение', READ.tests.length + ' текстов в формате Academic' + (done ? ' · пройдено ' + done : '')) + '</div>' + Shelf.grid('R', items) +
@@ -974,11 +974,11 @@
   }
   function viewRead(id) {
     const p = P(); const t = READ.tests.find((x) => x.id === id); if (!t) { location.hash = '#reading'; return; }
-    if (RS.id !== id) { RS.id = id; RS.ans = {}; RS.done = false; }
+    if (RS.id !== id) { RS.id = id; RS.ans = {}; RS.done = false; const last = (p.reads || []).filter((r) => r.id === id && r.ans).pop(); if (last) { RS.ans = Object.assign({}, last.ans); RS.done = true; } }
     const ans = RS.ans; const done = RS.done;
     const items = []; t.groups.forEach((g) => g.items.forEach((it) => items.push(Object.assign({ type: g.type }, it))));
     const ok = (it) => E.checkAnswer(it, ans[it.n]);
-    let h = head(t.title, esc(t.topic), back('#reading')) + timerRow(t.minutes, 'r' + id);
+    let h = head(t.title, esc(t.topic), back('#reading')) + (done ? '<button class="btn retry-top" id="rretry2">↻ Пройти заново</button>' : timerRow(t.minutes, 'r' + id));
     h += '<div class="card stack rtext">' + t.paras.map((x) => '<p style="margin:0"><b style="color:var(--acc)">' + x.k + '</b>&nbsp; ' + esc(x.t) + '</p>').join('') + '</div>';
     t.groups.forEach((g) => {
       h += '<h3>' + esc(g.title) + '</h3><p class="mut" style="margin:-4px 0 10px">' + esc(g.instr) + '</p>';
@@ -995,18 +995,19 @@
       h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">≈ band ' + band + ' (пересчёт на 40 вопросов, приблизительно)</div></div><div class="stack" style="margin-top:12px"><button class="btn p" id="rerr">Добавить ошибки в журнал</button><button class="btn" id="rretry">Пройти заново</button></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="rsub">Сдать</button></div>';
     paint(h, !RS.painted); RS.painted = true;
-    bindTimer(t.minutes, 'r' + id);
+    if (!done) bindTimer(t.minutes, 'r' + id);
     bindQ(ans);
     const sub = $('#rsub'); if (sub) sub.onclick = () => {
       const un = items.filter((it) => !String(ans[it.n] || '').trim()).length;
-      const fin = () => { RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); p.reads.push({ id, date: today(), raw, total: items.length, band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
+      const fin = () => { RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); p.reads.push({ id, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
     const re = $('#rerr'); if (re) re.onclick = () => {
       let n = 0; items.filter((it) => !ok(it)).forEach((it) => { p.errors.push({ id: uid(), date: today(), tag: RTAG[it.type], snippet: t.title + ' · Q' + it.n + ': ' + it.q.slice(0, 60), fix: 'ответ: ' + (Array.isArray(it.a) ? it.a[0] : it.a), nodrill: true }); n++; });
       delete p.days[today()]; save(); re.disabled = true; toast('Записано ошибок: ' + n);
     };
-    const rt = $('#rretry'); if (rt) rt.onclick = () => { RS.ans = {}; RS.done = false; RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
+    const again = () => { RS.ans = {}; RS.done = false; RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
+    ['#rretry', '#rretry2'].forEach((q) => { const b = $(q); if (b) b.onclick = again; });
   }
 
   // ---------- Аудирование ----------
@@ -1045,9 +1046,9 @@
     const p = P(); const best = (k) => { const rs = (p.listens || []).filter((r) => r.id === k); return rs.length ? rs.reduce((x, r) => (r.raw > x.raw ? r : x)) : null; };
     const row = (href, title, desc, tail) => '<a class="rowi" href="' + href + '"><div class="grow"><b>' + esc(title) + '</b><div class="mut" style="margin-top:2px">' + esc(desc) + '</div></div>' + (tail ? '<span class="mut">' + esc(tail) + '</span>' : '') + ico('chev', 'chev') + '</a>';
     let h = '<div class="lb-sec lb-sec-L">' + head('Аудирование', 'Как на экзамене: 4 части, 40 вопросов, запись звучит один раз') + '</div>';
-    h += '<h3>Полные тесты</h3>' + Shelf.grid('L', LISTEN.tests.map((t, i) => { const b = best(t.id + '/all'); return { id: t.id, n: i + 1, title: t.title, sub: t.topic, href: '#listen/' + t.id, tag: b ? b.raw + '/' + b.total : '4 части · 30 мин' }; }));
+    h += '<h3>Полные тесты</h3>' + Shelf.grid('L', LISTEN.tests.map((t, i) => { const b = best(t.id + '/all'); return { id: t.id, n: i + 1, title: t.title, sub: t.topic, href: '#listen/' + t.id, done: !!b, tag: b ? b.raw + '/' + b.total : '4 части · 30 мин' }; }));
     const t0 = LISTEN.tests[0];
-    if (t0) h += '<h3>Отдельные части</h3><div class="list">' + t0.parts.map((pt, i) => '<a class="rowi" href="#" data-lpart="' + pt.n + '"><div class="grow"><b>Part ' + pt.n + ' · ' + LPART[i][0] + '</b><div class="mut" style="margin-top:2px">' + LPART[i][1] + '</div></div>' + ico('chev', 'chev') + '</a>').join('') + '</div>';
+    // «Отдельные части» убраны: тренируемся полными тестами
     h += '<h3>Как устроен экзамен</h3><div class="card stack"><div><b>30 минут</b> записи и ещё 10 минут на перенос ответов (на бумаге).</div><div><b>4 части по 10 вопросов</b>: разговор, монолог, обсуждение, лекция — от простого к сложному.</div><div>Запись звучит <b>один раз</b>. Перед каждой частью — 30 секунд на вопросы, после — 30 секунд на проверку.</div><div>Считаются <b>орфография</b> и лимит слов: «two» и «2» засчитываются, «teh» — нет.</div></div>';
     h += '<p class="mut" style="margin-top:14px">' + esc(LISTEN.note) + ' Реальные тесты — в Cambridge IELTS и на ielts.org.</p>';
     paint(h);
@@ -1071,11 +1072,15 @@
     const parts = t ? (pn ? t.parts.filter((x) => String(x.n) === pn) : t.parts) : [];
     if (!parts.length) { location.hash = '#listening'; return; }
     const key = id + '/' + (pn || 'all');
-    if (LS.key !== key) { stopSpeech(); Object.assign(LS, { key, ans: {}, done: false, played: {}, painted: false }); }
+    if (LS.key !== key) {
+      stopSpeech(); Object.assign(LS, { key, ans: {}, done: false, played: {}, painted: false });
+      const last = LS.fresh ? null : (p.listens || []).filter((r) => r.id === key && r.ans).pop(); LS.fresh = false;
+      if (last) { LS.ans = Object.assign({}, last.ans); LS.done = true; }
+    }
     const ans = LS.ans; const done = LS.done;
     const items = []; parts.forEach((pt) => pt.groups.forEach((g) => g.items.forEach((it) => items.push(Object.assign({ type: g.type, plan: !!g.plan }, it)))));
     const ok = (it) => E.checkAnswer(it, ans[it.n]);
-    let h = head(pn ? parts[0].title : t.title, esc(pn ? parts[0].kind : t.topic), back('#listening'));
+    let h = head(pn ? parts[0].title : t.title, esc(pn ? parts[0].kind : t.topic), back('#listening')) + (done ? '<button class="btn retry-top" id="lretry2">↻ Пройти заново</button>' : '');
     if (!speechOk()) h += '<div class="card" style="margin-top:12px">На этом устройстве нет озвучки. Открой приложение в Safari или Chrome — или читай скрипт после сдачи ответов.</div>';
     parts.forEach((pt) => {
       h += '<h3>' + esc(pt.title) + '</h3><div class="card stack"><p class="mut" style="margin:0">' + esc(pt.intro) + '</p><div class="lrow"><button class="btn p" data-lp="' + pt.n + '"></button><button class="btn lgear" type="button" data-gear aria-label="Настройки записи">' + ico('gear') + '</button></div><div class="lbar"><i data-lb="' + pt.n + '"></i></div><div class="mut" data-ls="' + pt.n + '"></div></div>';
@@ -1137,12 +1142,12 @@
       const un = items.filter((it) => !String(ans[it.n] || '').trim()).length;
       const fin = () => {
         stopSpeech(); LS.done = true; const raw = items.filter(ok).length;
-        p.listens.push({ id: key, date: today(), raw, total: items.length, band: pn ? null : E.rawToBand('listening', raw) });
+        p.listens.push({ id: key, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: pn ? null : E.rawToBand('listening', raw) });
         save(); LS.painted = false; viewListen(id, pn); window.scrollTo(0, 0);
       };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
-    const lr = $('#lretry'); if (lr) lr.onclick = () => { LS.key = ''; viewListen(id, pn); window.scrollTo(0, 0); };
+    ['#lretry', '#lretry2'].forEach((q) => { const b = $(q); if (b) b.onclick = () => { stopSpeech(); LS.key = ''; LS.fresh = true; viewListen(id, pn); window.scrollTo(0, 0); }; });
   }
   const LTAG = { sc: 'L-SPELL', mcq: 'L-DISTR', mi: 'L-DISTR' };
 
