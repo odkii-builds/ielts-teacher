@@ -111,6 +111,20 @@
     if (animate !== false) { void v.offsetWidth; v.classList.add('enter'); }
     const ai = v.querySelector('[data-ai]'); if (ai) ai.onclick = () => importSheet(P(), 't2', '');
     if (window.Next) Next.after(v);
+    backBottom(v);
+  }
+  // Длинный экран с кнопкой «назад» наверху — дублируем выход внизу, чтобы не листать вверх
+  const BACK_RU = { '#listening': 'К тестам аудирования', '#reading': 'К тестам чтения', '#writing': 'К заданиям письма', '#cards': 'К карточкам', '#errors': 'К журналу ошибок' };
+  let backRO = null;
+  function backBottom(v) {
+    if (backRO) { backRO.disconnect(); backRO = null; }
+    const top = v.querySelector('.head .acts a.ib[aria-label="Назад"]'); if (!top) return;
+    const href = top.getAttribute('href'), a = document.createElement('a');
+    a.className = 'btn backbot'; a.href = href; a.textContent = '← ' + (BACK_RU[href] || 'Назад'); a.hidden = true;
+    v.appendChild(a);
+    const fit = () => { a.hidden = v.scrollHeight - (a.hidden ? 0 : a.offsetHeight) < window.innerHeight * 1.4; };
+    fit();
+    if (window.ResizeObserver) { backRO = new ResizeObserver(fit); backRO.observe(v); }
   }
 
   // ---------- профиль ----------
@@ -247,7 +261,7 @@
     h += '<h3>План за 5 минут</h3><div class="card"><ol style="margin:0;padding-left:20px;display:grid;gap:8px"><li><b>Введение.</b> 1-е предложение — перефраз темы своими словами. 2-е — твоя позиция в сложноподчинённом (Although… / While…).</li><li><b>Абзац 1 (довод А).</b> Тема абзаца → пример или факт в пассиве → контраст с «Although».</li><li><b>Абзац 2 (довод Б).</b> Тема абзаца → один риторический вопрос → условное «If… then…» с последствием.</li><li><b>Вывод.</b> Повтори позицию другими словами → заверши коротким простым предложением.</li></ol></div>';
     h += '<h3>Проверка перед сдачей</h3><div class="card"><ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Использовал минимум 5 разных связок (although, while, whereas, because, since, unless…)?</li><li>Есть все шесть типов предложений?</li><li>Четыре абзаца: введение, два основных, вывод?</li><li>Проверил окончание -s у множественного числа (governments, а не government)?</li><li>Проверил артикли a / an / the?</li><li>Ответил на каждую часть вопроса?</li></ul></div>';
     h += '<p class="mut" style="margin-top:12px">Если сомневаешься в сложной конструкции — лучше упрости одну фразу, чем делать ошибки в каждом предложении. Но совсем без сложных не пиши.</p>';
-    h += '<div style="margin-top:12px"><a class="btn p" href="#writing" style="display:block;text-align:center;text-decoration:none">Выбрать задание 2</a></div><div style="margin-top:8px"><a class="btn" href="#vw" style="display:block;text-align:center;text-decoration:none">Задание со своими словами</a></div>';
+    h += '<div style="margin-top:12px"><a class="btn p" href="#writing">Выбрать задание 2</a></div><div style="margin-top:8px"><a class="btn" href="#vw">Задание со своими словами</a></div>';
     paint(h);
   }
 
@@ -981,7 +995,7 @@
     if (done) {
       const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40);
       const band = E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled);
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">≈ band ' + band + ' (пересчёт на 40 вопросов, приблизительно)</div></div><div class="stack" style="margin-top:12px"><button class="btn p" id="rerr">Добавить ошибки в журнал</button><button class="btn" id="rretry">Пройти заново</button></div>';
+      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">≈ band ' + band + ' (пересчёт на 40 вопросов, приблизительно)</div></div><div class="stack" style="margin-top:12px"><button class="btn p" id="rretry">↻ Пройти заново</button><button class="btn" id="rerr">Добавить ошибки в журнал</button></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="rsub">Сдать</button></div>';
     paint(h, !RS.painted); RS.painted = true;
     bindTimer(t.minutes, 'r' + id);
@@ -1081,7 +1095,7 @@
     });
     if (done) {
       const raw = items.filter(ok).length; const full = !pn;
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div><div class="stack" style="margin-top:12px"><button class="btn p" id="lretry">Пройти заново</button></div>';
+      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div><div class="stack" style="margin-top:12px"><button class="btn p" id="lretry">↻ Пройти заново</button></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="lsub">Сдать</button></div>';
     paint(h, !LS.painted); LS.painted = true;
     bindQ(ans);
