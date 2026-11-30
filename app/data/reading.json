@@ -835,4 +835,88 @@
    ]
   }
  ]
+,
+  "weekly": [
+  {
+    "id": "roof",
+    "title": "A cooler roof",
+    "topic": "Города и климат",
+    "minutes": 3,
+    "paras": [
+      {
+        "k": "A",
+        "t": "On a summer afternoon, two neighbouring buildings can have very different roof temperatures. A pale coating reflects more sunlight than a dark surface, so the roof absorbs less heat. This can reduce the demand for cooling on the top floor. The saving varies, however: a building with thick insulation may already admit very little heat through its roof."
+      }
+    ],
+    "groups": [
+      {
+        "type": "tfng",
+        "title": "True / False / Not Given",
+        "instr": "Определите, соответствует ли утверждение тексту.",
+        "items": [
+          {
+            "n": 1,
+            "q": "The same coating produces equal cooling savings in every building.",
+            "a": "F",
+            "why": "The saving varies with insulation."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maps",
+    "title": "Maps that remember",
+    "topic": "История картографии",
+    "minutes": 3,
+    "paras": [
+      {
+        "k": "A",
+        "t": "When researchers compare old maps, a missing road can be difficult to interpret. A military survey might record a narrow track because soldiers could use it. A commercial map of the same district might omit it to leave room for the names of larger towns. The researchers therefore study the purpose of each map before drawing conclusions about changes in the landscape."
+      }
+    ],
+    "groups": [
+      {
+        "type": "tfng",
+        "title": "True / False / Not Given",
+        "instr": "Определите, соответствует ли утверждение тексту.",
+        "items": [
+          {
+            "n": 1,
+            "q": "The intended use of a map can influence which roads it shows.",
+            "a": "T",
+            "why": "Military and commercial maps selected different details."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sound",
+    "title": "Listening to a forest",
+    "topic": "Экология и звук",
+    "minutes": 3,
+    "paras": [
+      {
+        "k": "A",
+        "t": "Field teams sometimes leave small recorders in forests for several weeks. The recordings allow researchers to compare the calls heard at different hours without visiting the site each morning. Silence needs careful interpretation. A bird may be present but quiet, or its call may be masked by rain. Researchers use visual observations alongside sound recordings to reduce this uncertainty."
+      }
+    ],
+    "groups": [
+      {
+        "type": "tfng",
+        "title": "True / False / Not Given",
+        "instr": "Определите, соответствует ли утверждение тексту.",
+        "items": [
+          {
+            "n": 1,
+            "q": "The recorders described here can identify individual birds by their age.",
+            "a": "NG",
+            "why": "The passage gives no information about estimating age."
+          }
+        ]
+      }
+    ]
+  }
+]
 }

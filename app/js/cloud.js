@@ -42,6 +42,18 @@ window.Cloud = (function () {
     onAuth: (fn) => { subs.push(fn); },
     // Права и баланс ИИ-проверок — всегда с сервера (источник истины)
     async me() { return (await call('me', { token: tok() })).ent; },
+    // Расширенный разбор эссе (сервер: проверка прав, списание, Groq, возврат при ошибке)
+    async review(p) { return call('review', Object.assign({ token: tok() }, p)); },
+    // Покупки: предложение и цены с сервера, проверка промокода, заказ (возвращает ссылку на оплату), мои покупки, счётчики воронки
+    async offer(code) { return call('offer', { token: tok(), code: code || undefined }); },
+    // Закрытые тесты: каталог раздела (L/R/W), тело теста при доступе, открыть тест за единицу пакета
+    async catalog(sec) { return call('catalog', { token: tok(), sec }); },
+    async item(id) { return call('item_get', { token: tok(), id }); },
+    async unlock(id) { return call('item_unlock', { token: tok(), id }); },
+    async promoCheck(code, sku) { return call('promo_check', { token: tok(), code, sku }); },
+    async checkout(sku, promo) { return call('checkout', { token: tok(), sku, promo: promo || undefined }); },
+    async myOrders() { return call('my_orders', { token: tok() }); },
+    async ev(k) { return call('ev', { token: tok(), k }); },
     // Лист ожидания клуба: join=true встаёт в очередь (повтор безопасен), join=false только статус.
     // tg: ник Telegram «@ник» (при join обязателен; уже записанным его можно добавить или поменять)
     async clubWait(join, tg) { return call('club_wait', { token: tok(), join: !!join, tg: tg || undefined }); },

@@ -121,7 +121,7 @@
     const b = v.querySelector('#nbn'); if (!b) return;
     v.querySelector('#nbo').onclick = clubSheet;
     // «Добавь Telegram» скрываем на 2 дня, обычный баннер на 7
-    v.querySelector('#nbx').onclick = () => { if (needTg()) S().hideTg = Date.now() + 2 * 864e5; else S().hideW = Date.now() + 7 * 864e5; C().save(); b.remove(); };
+    v.querySelector('#nbx').onclick = () => { if (needTg()) S().hideTg = Date.now() + 2 * 864e5; else S().hideW = Date.now() + 7 * 864e5; C().save(); b.remove(); if (C().render) C().render(); };
   }
 
   // ---------- Reading: выделил слово — оно попало в карточки на повторение ----------
@@ -254,7 +254,7 @@
 
   N.after = function (v) {
     const h = location.hash || '#today'; const p = C() && C().P(); if (!p) return; const s = S();
-    if (/^#(today)?$/.test(h) && Date.now() > (needTg() ? s.hideTg : s.hideW)) { const hd = v.querySelector('.head'); if (hd) { hd.insertAdjacentHTML('afterend', bannerHtml()); bindBanner(v); } }
+    if (/^#(today)?$/.test(h) && Date.now() > (needTg() ? s.hideTg : s.hideW)) { const hd = v.querySelector('.head'); if (hd) { hd.insertAdjacentHTML('afterend', bannerHtml()); bindBanner(v); const pb = v.querySelector('[data-pdb="today"]'); if (pb) pb.remove(); /* одно главное предложение на экране */ } }
     if (/^#read\//.test(h)) decorate(v); else bar.hidden = true;
   };
 })();
