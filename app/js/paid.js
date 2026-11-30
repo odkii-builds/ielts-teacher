@@ -252,7 +252,7 @@ window.Paid = (function () {
         : '<div class="pd-card review-features">' + features.map(([path, title, detail]) => '<div class="pd-feat"><span class="review-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></span><div class="g"><b>' + title + '</b><span class="d">' + detail + '</span></div></div>').join('') + '</div>' +
           '<p class="pd-hint">Напиши эссе на любую тему — разбор покажет балл и что исправить именно в твоём тексте.</p>') +
       (real() ? '' : '<p class="review-demo">Демо · результат будет примерным</p>') +
-      '<div class="stack">' + (ent.ban ? '' : top ? '<button class="btn pd-shine" id="pdgo">' + cta('Разобрать', canRun() ? (ent.prem ? dailyLeft() + ' из ' + DAILY + ' сегодня' : ent.credits > 0 ? 'осталось ' + ent.credits : 'бесплатно') : 'от ' + Math.min(price('one'), 99) + ' ₽') + '</button><button class="btn" id="pdpick">Выбрать другой текст или тему</button>'
+      '<div class="stack">' + (ent.ban ? '' : top ? '<button class="btn pd-shine" id="pdgo">' + cta('Разобрать', canRun() ? (ent.prem && dailyLeft() > 0 ? dailyLeft() + ' из ' + DAILY + ' сегодня' : ent.credits > 0 ? 'осталось ' + ent.credits : 'бесплатно') : ent.prem ? 'на сегодня всё' : 'от ' + Math.min(price('one'), 99) + ' ₽') + '</button><button class="btn" id="pdpick">Выбрать другой текст или тему</button>'
         : '<button class="btn pd-shine" id="pdnew">Выбрать тему и написать</button>' + (all.length ? '<button class="btn" id="pdpick">Мои тексты</button>' : '')) +
       '<button class="btn" id="pdsm">Посмотреть пример разбора</button></div>' +
       '<p class="pd-links"><button class="pd-link" id="pdhist">Мои разборы</button>' + (real() ? '<button class="pd-link" id="pdmy">Мои покупки</button>' : '') + '</p>', () => {
@@ -479,7 +479,9 @@ window.Paid = (function () {
   const CLUB_OPT = ['club', 'Клуб · 30 дней', ['Чек-ины, созвоны и Writing-спринт', 'Premium на 30 дней внутри', 'До ' + DAILY + ' разборов в день'], true];
   const hasClub = () => offer().plans.some((x) => x.sku === 'club');
   let SHOPSEC = ''; // '' — разборы эссе; L/R/W — пакеты раздела
-  const opts = () => { const base = [PREM_OPT_X()].concat(SHOPSEC ? packOpts(SHOPSEC) : REVIEW_OPTS); return hasClub() ? [CLUB_OPT].concat(base.map((o) => [o[0], o[1], o[2], false])) : base; };
+  // Premium уже есть, а разборы на сегодня/месяц кончились: продлевать Premium бессмысленно — предлагаем только разовые разборы
+  const capHit = () => !!(CTX && !SHOPSEC && ent.prem && dailyLeft() <= 0);
+  const opts = () => { const base = (capHit() ? [] : [PREM_OPT_X()]).concat(SHOPSEC ? packOpts(SHOPSEC) : REVIEW_OPTS); return hasClub() ? [CLUB_OPT].concat(base.map((o) => [o[0], o[1], o[2], false])) : base; };
   const firstTag = (k) => /^[lrw]5$/.test(k) && planOf(k).why === 'first' ? 'Первый пакет' : '';
   const noteFor = (k) => k === 'club' || k === 'prem' ? '≈ ' + Math.round(price(k) / 30) + ' ₽ в день' : k === 'five' ? Math.round(price('five') / 5) + ' ₽ за разбор' : /^[lrw]\d+$/.test(k) ? Math.round(price(k) / (k.length === 3 ? 10 : 5)) + ' ₽ за тест' : 'разово';
   const examLine = () => { const d = H && H.testDays ? H.testDays() : null; return d != null && d >= 0 ? ' До экзамена ' + d + ' ' + (d % 10 === 1 && d % 100 !== 11 ? 'день' : d % 10 >= 2 && d % 10 <= 4 && (d % 100 < 10 || d % 100 >= 20) ? 'дня' : 'дней') + '.' : ''; };
@@ -543,7 +545,7 @@ window.Paid = (function () {
       }
       ev('paywall_view');
     }
-    if (initial === 'one' || (CTX && !SHOPSEC && !initial)) sel = 'one'; else if (hasClub()) sel = 'club';
+    if (initial === 'one' || (CTX && !SHOPSEC && !initial) || capHit()) sel = 'one'; else if (hasClub()) sel = 'club';
     if (initial === 'pack' && SHOPSEC) sel = SHOPSEC.toLowerCase() + '5';
     // Зачёркнутая цена только при настоящей скидке (серверная фаза launch) или по проверенному промокоду
     const priceHtml = (k) => { const d = price(k) < planOf(k).base; return (d ? '<span class="pd-old">' + planOf(k).base + ' ₽</span>' : '') + '<span class="' + (d ? 'pd-hot' : '') + '">' + price(k) + ' ₽</span>' + (d ? '<span class="pd-off">−' + off(k) + '%</span>' : ''); };
@@ -556,7 +558,7 @@ window.Paid = (function () {
     const label = () => cta('Оплатить', price(sel) + ' ₽');
     const pers = phase() !== 'launch' ? offer().personal : null;
     const persRow = () => (pers ? '<label class="pd-prow' + (pers.applied ? ' on' : '') + '"><span class="g"><span class="t">Мой промокод · <b class="pd-off">−' + pers.pct + '%</b></span><b class="c">' + esc(pers.code) + '</b><span class="t">Действует до ' + esc(new Date(pers.ends).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</span></span><input type="checkbox" class="pd-sw" id="pdpers"' + (pers.applied ? ' checked' : '') + ' aria-label="Применить мой промокод"></label>' : '');
-    H.openSheet('<div class="pd-hero"><h2>' + (CTX && !SHOPSEC ? 'Узнай свой балл' : 'Выберите доступ') + '</h2><p>' + (SHOPSEC ? 'Пакет тестов ' + SEC[SHOPSEC] + ' навсегда или Premium: открыто всё сразу.' : CTX ? 'Эссе сохранено. После оплаты разбор запустится сам — ничего не потеряется.' : 'Один разбор для текущего эссе или Premium для регулярной практики.') + '</p>' + promoPill() + '</div>' +
+    H.openSheet('<div class="pd-hero"><h2>' + (CTX && !SHOPSEC ? 'Узнай свой балл' : 'Выберите доступ') + '</h2><p>' + (SHOPSEC ? 'Пакет тестов ' + SEC[SHOPSEC] + ' навсегда или Premium: открыто всё сразу.' : CTX ? (capHit() ? (monthLeft() <= 0 ? 'Premium: разборы на этот месяц закончились (' + MONTHLY + ' из ' + MONTHLY + '). Эссе сохранено — можно разобрать разово.' : 'Premium: на сегодня использованы все ' + DAILY + ' разбора, завтра снова ' + DAILY + '. Эссе сохранено — если нужно сейчас, разбери разово.') : 'Эссе сохранено. После оплаты нажми «Разобрать» — эссе не потеряется.') : 'Один разбор для текущего эссе или Premium для регулярной практики.') + '</p>' + promoPill() + '</div>' +
       '<div id="pdopts">' + draw() + '</div>' +
       '<div id="pdpersw">' + persRow() + '</div>' +
       '<div id="pdpc"><button class="pd-link" id="pdpcb">' + (pers ? 'Ввести другой промокод' : 'У меня есть промокод') + '</button></div>' +
@@ -738,7 +740,7 @@ window.Paid = (function () {
       // Коротко: что сделает кнопка и одна строка про цену/остаток
       const fd = freeNext() ? Math.max(1, Math.ceil((ent.fnext - Date.now()) / 864e5)) : 0;
       // Одна строка: действие слева, цена или остаток справа в «таблетке». Срок бесплатного — мелко под кнопкой.
-      const chip = canRun() ? (ent.prem ? dailyLeft() + ' из ' + DAILY + ' сегодня' : ent.credits > 0 ? 'осталось ' + ent.credits : 'бесплатно') : 'от ' + Math.min(price('one'), 99) + ' ₽';
+      const chip = canRun() ? (ent.prem && dailyLeft() > 0 ? dailyLeft() + ' из ' + DAILY + ' сегодня' : ent.credits > 0 ? 'осталось ' + ent.credits : 'бесплатно') : ent.prem ? 'на сегодня всё' : 'от ' + Math.min(price('one'), 99) + ' ₽';
       const note = !canRun() && fd ? '<span class="pd-cnote">Бесплатный разбор снова через ' + fd + ' ' + (fd % 10 === 1 && fd % 100 !== 11 ? 'день' : fd % 10 >= 2 && fd % 10 <= 4 && (fd % 100 < 10 || fd % 100 >= 20) ? 'дня' : 'дней') + '</span>' : '';
       return '<button class="btn pd-shine pd-cta" id="pdai"><b>✦ Узнать мой балл</b><span class="pd-cchip">' + esc(chip) + '</span></button>' + note + '<button class="pd-link" id="pdwhat">Что будет в разборе?</button>';
     },
