@@ -256,8 +256,10 @@ window.Library = (function () {
       const r = real() ? await Cloud.unlock(x.id) : demoUnlock(x.id);
       C.closeSheet();
       if (r.celebrate) Paid.confetti();
-      x.access = 'owned'; LAST.balance = r.balance; if (EMBED) { EMBED = null; C.render(); } else paint(LAST, x.id);
-      C.toast('Тест открыт навсегда');
+      x.access = 'owned'; LAST.balance = r.balance; WCAT = null;
+      if (EMBED) { EMBED = null; C.render(); } else paint(LAST, x.id);
+      C.toast('Тест открыт навсегда — начинаем');
+      await start(x); // сразу запускаем открытый тест; «назад» вернёт в список, где он уже открыт
     } catch (e) { if (b) { b.disabled = false; b.textContent = 'Открыть навсегда'; } C.toast(String(e.message || e)); }
   }
   // Задание письма из библиотеки -> формат экрана «Письмо» (data/writing.json)

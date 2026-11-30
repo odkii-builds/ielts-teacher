@@ -157,7 +157,12 @@ window.Paid = (function () {
       // Экран заданий: не продаём, а зовём написать эссе. Продажа — только когда эссе уже написано (лист «Анализ текста»).
       const t = ent.prem ? 'Сегодня можно разобрать ' + dailyLeft() + ' из ' + DAILY + ' эссе' : ent.credits > 0 ? 'У тебя ' + ent.credits + ' ' + plural5(ent.credits) + ' — выбери тему ниже' : ent.free > 0 ? 'Бесплатный разбор этого месяца доступен. Выбери тему ниже и напиши эссе' : 'Выбери тему ниже, напиши эссе — и узнаешь свой балл по критериям IELTS';
       const s = ent.prem ? 'Сегодня доступно ' + dailyLeft() + ' из ' + DAILY + ' разборов' : ent.credits > 0 ? 'У тебя ' + ent.credits + ' ' + plural5(ent.credits) : ent.free > 0 ? 'Бесплатный разбор: доступен' : freeNext() || 'Оценка по критериям IELTS';
-      return '<button class="pd-mini pd-tall" data-pdb="writing"><span class="st">✦</span><span class="g"><b>Узнай, как улучшить свой балл за Writing</b><span class="s">' + esc(s) + '</span></span><span class="go">›</span></button>';
+      // Два вида баннера чередуются при каждом заходе; у каждого свой текст и своё действие, они не смешиваются:
+      // «разбор» → окно разбора эссе, «образцы» → окно Premium с заданиями. Premium-пользователю — всегда «разбор».
+      let kind = 'review';
+      if (!ent.prem) { let i = 0; try { i = (Number(localStorage.getItem('ielts_wban')) || 0) + 1; localStorage.setItem('ielts_wban', String(i)); } catch (e) { /* ignore */ } kind = i % 2 ? 'review' : 'samples'; }
+      if (kind === 'samples') return '<button class="pd-mini pd-tall" data-pdb="writing" data-wk="samples"><span class="st">✦</span><span class="g"><b>Все задания с образцами Band 7.5 — сразу</b><span class="s">С Premium не нужно ждать новое задание неделю</span></span><span class="go">›</span></button>';
+      return '<button class="pd-mini pd-tall" data-pdb="writing" data-wk="review"><span class="st">✦</span><span class="g"><b>Узнай, как улучшить свой балл за Writing</b><span class="s">' + esc(s) + '</span></span><span class="go">›</span></button>';
     }
     const sub = ent.prem ? 'Сегодня осталось ' + dailyLeft() + ' из ' + DAILY + ' разборов' : (ent.credits > 0 || ent.free > 0) ? (ent.free ? 'Бесплатный разбор этого месяца: оценка band, ошибки и текст на уровне выше' : 'У вас ' + ent.credits + ' оплаченных разборов') : 'Band, ошибки, текст на Band 7 и план на неделю';
     return '<button class="pd-ban" data-pdb="' + where + '">' + (seenAi() ? '' : '<span class="pd-chip">Новое</span>') + '<b>Расширенный разбор эссе</b><span class="s">' + esc(sub) + '</span>' + (!ent.prem && !ent.credits && phase() === 'launch' ? promoPill().replace('class="pd-promo"', 'class="pp"').replace('pd-promo" data-t', 'pp" data-t') : '') + '<span class="go">›</span></button>';
@@ -165,7 +170,7 @@ window.Paid = (function () {
   const plural5 = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'разбор' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'разбора' : 'разборов');
   function bindBanner() { const b = document.querySelector('[data-pdb]'); if (!b) return; if (phase() === 'launch') startTick(); b.onclick = () => {
     if (b.dataset.pdc) paywall(); else if (b.dataset.pdb === 'today') start();
-    else if (b.dataset.pdb === 'writing') premium('W');
+    else if (b.dataset.pdb === 'writing') { if (b.dataset.wk === 'samples') premium('W'); else start(); }
     else start(); }; }
   function privacy() { return '<div class="pd-note">Не пишите в тексте имя, контакты, адреса и другие персональные данные. Текст уходит на разбор во внешний ИИ-сервис.</div>'; }
 
