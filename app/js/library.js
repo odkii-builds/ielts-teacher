@@ -8,9 +8,9 @@ window.Library = (function () {
   const SUB = { L: 'Тесты в формате IELTS · 4 части, 30 минут', R: 'Тексты в формате IELTS Academic', W: 'Задания Task 1 и Task 2 с образцами' };
   // Фразы баннера: id (для счётчиков) и текст. {n} — сколько пройдено.
   const PHR = {
-    L: { score: 'Хочешь знать свой балл за Listening?', all: 'Пройди все тесты до экзамена, а не по одному в неделю', better: 'Узнай, как улучшить свой балл за Listening', wait: 'Не хочешь ждать новый тест неделю?', many: 'Ты прошёл уже {n} — открой остальные сразу' },
-    R: { score: 'Хочешь знать свой балл за Reading?', better: 'Узнай, как улучшить свой балл за Reading', speed: 'Больше текстов — быстрее чтение на экзамене', wait: 'Не хочешь ждать новый текст неделю?', many: 'Ты прошёл уже {n} — открой остальные сразу' },
-    W: { look: 'Посмотри, как пишут на Band 7.5', better: 'Узнай, как улучшить свой балл за Writing', all: 'Хочешь писать как в образцах? Открой все сразу', wait: 'Не хочешь ждать новое задание неделю?', many: 'Ты разобрал уже {n} — открой остальные сразу' }
+    L: { score: 'Хочешь знать свой балл за Listening?', all: 'Все тесты сразу, а не раз в неделю', better: 'Как поднять балл за Listening', wait: 'Не хочешь ждать новый тест неделю?', many: 'Пройдено {n} — открой остальные' },
+    R: { score: 'Хочешь знать свой балл за Reading?', better: 'Как поднять балл за Reading', speed: 'Больше текстов — быстрее чтение', wait: 'Не хочешь ждать новый текст неделю?', many: 'Пройдено {n} — открой остальные' },
+    W: { look: 'Посмотри, как пишут на Band 7.5', better: 'Как поднять балл за Writing', all: 'Открой все образцы сразу', wait: 'Не хочешь ждать неделю?', many: 'Написано {n} — открой остальные' }
   };
   const ROT = { L: ['score', 'all', 'better'], R: ['score', 'better', 'speed'], W: ['look', 'better', 'all'] };
   // 1) по ситуации человека, 2) иначе по кругу (следующая фраза при каждом заходе, без повтора подряд)
@@ -37,8 +37,8 @@ window.Library = (function () {
       document.getElementById('lbwno').onclick = () => C.closeSheet();
     });
   }
-  const HOOK = { L: 'Привыкни к реальной скорости речи на экзамене', R: 'Узнай, как читать быстрее и не терять баллы', W: 'Посмотри, как пишут на Band 7.5' };
-  const HOOK_SUB = { L: '4 части и 40 вопросов, как на экзамене', R: 'Тексты Academic с разбором каждого ответа', W: 'Образец, лексика и типичные ошибки к каждому заданию' };
+  const HOOK = { L: 'Привыкай к скорости речи экзамена', R: 'Читай быстрее, не теряя баллы', W: 'Посмотри, как пишут на Band 7.5' };
+  const HOOK_SUB = { L: '4 части и 40 вопросов, как на экзамене', R: 'Тексты Academic с разбором ответов', W: 'Образец, лексика и типичные ошибки' };
   const HOOK_ICO = { L: '✦', R: '✦', W: '✦' };
   const ALL = { L: 'Все тесты аудирования', R: 'Все тексты для чтения', W: 'Все задания по письму' };
   const ICON = {
@@ -192,7 +192,8 @@ window.Library = (function () {
       const last = list[list.length - 1]; recent = !!(last && last.date && last.date === C.today());
     } catch (e) { /* ignore */ }
     const hid = d.premium ? '' : pickHook(d, done, recent), htext = d.premium ? HOOK[SEC] : PHR[SEC][hid].replace('{n}', done);
-    const st = [d.premium ? 'Premium: открыто всё' : d.balance > 0 ? 'Можно открыть: ' + d.balance : '', done ? 'Пройдено ' + done + ' из ' + d.items.length : '', !d.premium && d.next_free ? 'Новый бесплатный через ' + short(d.next_free.at) : ''].filter(Boolean).join(' · ') || HOOK_SUB[SEC];
+    // Одна короткая строка: самое важное для человека сейчас (две части не помещались на телефоне)
+    const st = d.premium ? 'Premium: открыто всё' : d.balance > 0 ? 'Можно открыть ещё ' + d.balance : d.next_free ? 'Новый бесплатный через ' + short(d.next_free.at) : done ? 'Пройдено ' + done + ' из ' + d.items.length : HOOK_SUB[SEC];
     let h = '<div class="lb-sec lb-sec-' + SEC + '">' + C.head(NAME[SEC], SUB[SEC]) + '</div>' +
       '<button class="pd-mini pd-tall lb-ban-' + SEC + '" id="lbshop"' + (d.premium ? ' data-p="1"' : '') + '><span class="st">' + HOOK_ICO[SEC] + '</span><span class="g"><b>' + esc(htext) + '</b><span class="s">' + esc(st) + '</span></span>' + (d.premium ? '' : '<span class="go">›</span>') + '</button>' +
       '<div class="lb-grid' + (SEC === 'L' ? ' lb-list' : '') + '">' + d.items.map(card).join('') + '</div>';
@@ -217,10 +218,24 @@ window.Library = (function () {
   async function load(sec) {
     if (!C) { C = window.Ctx; document.head.appendChild(css); }
     SEC = sec; EMBED = null;
-    C.paint(C.head(NAME[sec], 'Загружаем тесты…') + '<p class="pd-dots" style="text-align:center;margin:40px 0">&nbsp;<i></i><i></i><i></i></p>');
-    try { const cat = real() ? withLocal(sec, await Cloud.catalog(sec)) : demoCatalog(sec); paint(cat); if (real() && window.Paid && Paid.fresh && !!cat.premium !== !!Paid.ent().prem) Paid.fresh(true); }
-    catch (e) { C.paint(C.head(NAME[sec], '') + '<p class="mut">Не удалось загрузить тесты: ' + esc(e.message || e) + '</p><button class="btn" id="lbretry">Повторить</button>'); document.getElementById('lbretry').onclick = () => load(sec); }
+    // Сразу показываем прошлый список из памяти телефона (если он свежее суток), а затем тихо обновляем с сервера
+    const key = 'ielts_cat_' + sec; let cached = null, raw = '';
+    if (real()) { try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && Date.now() - c.t < 864e5) { cached = c.d; raw = JSON.stringify(c.d); } } catch (e) { /* ignore */ } }
+    const here = () => SEC === sec && !EMBED && document.querySelector('.lb-sec-' + sec) && !document.querySelector('#sheets .sheet');
+    if (cached) paint(withLocal(sec, cached));
+    else C.paint(C.head(NAME[sec], 'Загружаем тесты…') + '<p class="pd-dots" style="text-align:center;margin:40px 0">&nbsp;<i></i><i></i><i></i></p>');
+    try {
+      const fresh = real() ? await Cloud.catalog(sec) : demoCatalog(sec);
+      if (real()) { try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: fresh })); } catch (e) { /* ignore */ } }
+      if (SEC !== sec) return;
+      if (!cached || (JSON.stringify(fresh) !== raw && here())) { const y = window.scrollY; paint(withLocal(sec, fresh)); if (cached) window.scrollTo(0, y); }
+      if (real() && window.Paid && Paid.fresh && !!fresh.premium !== !!Paid.ent().prem) Paid.fresh(true);
+    } catch (e) {
+      if (cached) return; // остаётся список из памяти, ошибку не показываем
+      C.paint(C.head(NAME[sec], '') + '<p class="mut">Не удалось загрузить тесты: ' + esc(e.message || e) + '</p><button class="btn" id="lbretry">Повторить</button>'); document.getElementById('lbretry').onclick = () => load(sec);
+    }
   }
+  function dropCache() { try { ['R', 'L', 'W'].forEach((k) => localStorage.removeItem('ielts_cat_' + k)); } catch (e) { /* ignore */ } }
   // Задания письма из каталога — прямо во вкладке «Письмо» (без отдельной страницы библиотеки)
   let EMBED = null, WCAT = null, WAT = 0;
   async function fillW(el, task) {
@@ -256,7 +271,7 @@ window.Library = (function () {
       const r = real() ? await Cloud.unlock(x.id) : demoUnlock(x.id);
       C.closeSheet();
       if (r.celebrate) Paid.confetti();
-      x.access = 'owned'; LAST.balance = r.balance; WCAT = null;
+      x.access = 'owned'; LAST.balance = r.balance; WCAT = null; dropCache();
       if (EMBED) { EMBED = null; C.render(); } else paint(LAST, x.id);
       C.toast('Тест открыт навсегда — начинаем');
       await start(x); // сразу запускаем открытый тест; «назад» вернёт в список, где он уже открыт
@@ -315,7 +330,7 @@ window.Library = (function () {
   return {
     view: (sec) => (sec === 'W' ? location.replace('#writing') : load(sec)),
     fillW: (el, task) => fillW(el, task),
-    resetW: () => { WCAT = null; },
+    resetW: () => { WCAT = null; dropCache(); },
     refresh: () => { WCAT = null; return EMBED || SEC === 'W' ? C && C.render() : load(SEC); },
     // Карточки письма для экрана «Письмо» (тот же вид, что в библиотеке)
     css: () => { if (!C) { C = window.Ctx; document.head.appendChild(css); } },

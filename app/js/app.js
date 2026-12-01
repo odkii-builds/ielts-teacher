@@ -1341,7 +1341,7 @@
     };
     $('#regen').onclick = () => { delete p.days[today()]; save(); toast('План обновлён'); };
     $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pack())], { type: 'application/json' })); a.download = 'ielts-teacher-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-    $('#out').onclick = () => confirmSheet('Выйти из аккаунта?', 'Выйти', async () => { await push(); await Cloud.signOut(); });
+    $('#out').onclick = () => confirmSheet('Выйти из аккаунта?', 'Выйти', async () => { await push(); try { ['R', 'L', 'W'].forEach((k) => localStorage.removeItem('ielts_cat_' + k)); } catch (e) { /* ignore */ } await Cloud.signOut(); });
   }
 
   function viewOnboarding() {

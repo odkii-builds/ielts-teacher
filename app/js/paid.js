@@ -161,8 +161,8 @@ window.Paid = (function () {
       // «разбор» → окно разбора эссе, «образцы» → окно Premium с заданиями. Premium-пользователю — всегда «разбор».
       let kind = 'review';
       if (!ent.prem) { let i = 0; try { i = (Number(localStorage.getItem('ielts_wban')) || 0) + 1; localStorage.setItem('ielts_wban', String(i)); } catch (e) { /* ignore */ } kind = i % 2 ? 'review' : 'samples'; }
-      if (kind === 'samples') return '<button class="pd-mini pd-tall" data-pdb="writing" data-wk="samples"><span class="st">✦</span><span class="g"><b>Все задания с образцами Band 7.5 — сразу</b><span class="s">С Premium не нужно ждать новое задание неделю</span></span><span class="go">›</span></button>';
-      return '<button class="pd-mini pd-tall" data-pdb="writing" data-wk="review"><span class="st">✦</span><span class="g"><b>Узнай, как улучшить свой балл за Writing</b><span class="s">' + esc(s) + '</span></span><span class="go">›</span></button>';
+      if (kind === 'samples') return '<button class="pd-mini pd-tall" data-pdb="writing" data-wk="samples"><span class="st">✦</span><span class="g"><b>Все образцы Band 7.5 — сразу</b><span class="s">С Premium — без ожидания</span></span><span class="go">›</span></button>';
+      return '<button class="pd-mini pd-tall" data-pdb="writing" data-wk="review"><span class="st">✦</span><span class="g"><b>Как поднять балл за Writing</b><span class="s">' + esc(s) + '</span></span><span class="go">›</span></button>';
     }
     const sub = ent.prem ? 'Сегодня осталось ' + dailyLeft() + ' из ' + DAILY + ' разборов' : (ent.credits > 0 || ent.free > 0) ? (ent.free ? 'Бесплатный разбор этого месяца: оценка band, ошибки и текст на уровне выше' : 'У вас ' + ent.credits + ' оплаченных разборов') : 'Band, ошибки, текст на Band 7 и план на неделю';
     return '<button class="pd-ban" data-pdb="' + where + '">' + (seenAi() ? '' : '<span class="pd-chip">Новое</span>') + '<b>Расширенный разбор эссе</b><span class="s">' + esc(sub) + '</span>' + (!ent.prem && !ent.credits && phase() === 'launch' ? promoPill().replace('class="pd-promo"', 'class="pp"').replace('pd-promo" data-t', 'pp" data-t') : '') + '<span class="go">›</span></button>';
@@ -632,6 +632,7 @@ window.Paid = (function () {
   const SEC_RU = { R: 'чтения', L: 'аудирования', W: 'письма' }, SEC_GO = { R: '#reading', L: '#listening', W: '#writing' };
   const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); };
   function purchaseSummary(demo, what) {
+    try { if (window.Library && Library.resetW) Library.resetW(); } catch (e) { /* ignore */ }
     what = what || { kind: 'credits', n: 0 };
     const sec = what.sec || '', go = (h) => { H.closeSheet(); if (location.hash === h) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h; };
     const hasDraft = !!(CTX && CTX.text);
