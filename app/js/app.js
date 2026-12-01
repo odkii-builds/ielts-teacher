@@ -485,7 +485,18 @@
   }
   function ensureP(p) { p.errors.forEach((e) => E.errInit(e, today())); p.drafts = p.drafts || {}; p.study = p.study || {}; p.writes = p.writes || []; p.reads = p.reads || []; p.listens = p.listens || []; if (!p.newToday) p.newToday = { date: '', n: 0, extra: 0 }; }
   const grpOf = (p) => p.cgrp || 'main';
-  const newLeft = (p) => Math.max(0, p.newPerDay + (p.newToday.extra || 0) - p.newToday.n);
+  // Лимит «в работе»: новые слова добавляются, только пока незакрытых меньше, чем «карточек за раз» (+ добавленные вручную «ещё»)
+  const inWork = (p) => p.cards.filter((c) => c.seen && !c.mastered).length;
+  const wipCap = (p) => Math.max(1, Number(p.newPerDay) || 10) + ((p.newToday && p.newToday.extra) || 0);
+  const newLeft = (p) => Math.max(0, Math.min(p.newPerDay + (p.newToday.extra || 0) - p.newToday.n, wipCap(p) - inWork(p)));
+  // Разгрузить: лишние «в работе» (меньше всего натренированные, взятые последними) возвращаются в новые
+  function unload(p) {
+    const cap = Math.max(1, Number(p.newPerDay) || 10), work = p.cards.filter((c) => c.seen && !c.mastered);
+    if (work.length <= cap) return 0;
+    const extra = work.slice().sort((a, b) => (a.lv || 0) - (b.lv || 0) || (b.fs || '').localeCompare(a.fs || '')).slice(0, work.length - cap);
+    extra.forEach((c) => { c.seen = false; c.lv = 0; c.reps = 0; c.interval = 0; c.due = null; delete c.ls; delete c.fs; delete c.rv; });
+    return extra.length;
+  }
   function ensureSess(p) {
     const t0 = today();
     if (p.newToday.date !== t0) p.newToday = { date: t0, n: 0, extra: 0 };
@@ -521,7 +532,13 @@
   }
   function updSub() {
     const p = P(); const el = $('#csub'); if (!el) return;
-    el.textContent = p.cards.filter((c) => c.mastered).length + ' выучено из ' + p.cards.length + ' · в работе ' + p.cards.filter((c) => c.seen && !c.mastered).length;
+    const w = inWork(p), cap = Math.max(1, Number(p.newPerDay) || 10);
+    el.innerHTML = esc(p.cards.filter((c) => c.mastered).length + ' выучено из ' + p.cards.length + ' · в работе ' + w) +
+      (w > cap ? ' <button class="chip" id="cunl" style="margin-left:6px">Разгрузить до ' + cap + '</button>' : w >= cap ? '<br><span class="mut" style="font-size:12.5px">Новые слова появятся, когда выучишь хотя бы одно из этих ' + w + '</span>' : '');
+    const u = $('#cunl'); if (u) u.onclick = () => {
+      if (!confirm('В работе ' + w + ' слов. Оставить ' + cap + ' самых натренированных, а остальные ' + (w - cap) + ' вернуть в новые? Они придут позже, по одному.')) return;
+      const n = unload(p); sess = null; cst.cur = null; save(); ensureSess(p); toast('Вернули в новые: ' + n); drawCards();
+    };
   }
   function drawCards() { updSub(); if (cst.tab === 'deck') drawDeck(); else if (cst.tab === 'drill') drawDrill(); else drawLearn(); }
   const RATES = [['0', 'Снова'], ['1', 'Трудно'], ['2', 'Хорошо'], ['3', 'Легко']];
@@ -535,7 +552,12 @@
     if (c.mastered) {
       const r = E.reviewMastered(c, q, t0); sess.doneM[c.id] = true;
       if (r === 'relearn') { if (!sess.active.includes(c.id)) sess.active.push(c.id); sess.due[c.id] = sess.counter + E.GAPS[0]; }
-    } else sess.due[c.id] = sess.counter + E.lrRate(c, q);
+    } else {
+      const wasWrite = E.lrMode(c) === 'write';
+      sess.due[c.id] = sess.counter + E.lrRate(c, q);
+      // Правильно написал по памяти на верхнем уровне — слово выучено, дальше повтор через 3 дня
+      if (wasWrite && q >= 2 && (c.lv || 0) >= 5) { E.master(c, t0); toast('Выучено! Повторю через 3 дня'); }
+    }
     sess.counter += 1; sess.last = c.id; save(); cst.cur = null; refill(p); drawCards();
   }
   function drawLearn() {
