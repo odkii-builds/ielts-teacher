@@ -42,6 +42,32 @@
   const lkey = () => 'ielts_v2_' + (user ? user.id : 'anon');
   function writeLocal(dirty) { try { localStorage.setItem(lkey(), JSON.stringify({ db: pack(), dirty: !!dirty })); } catch (e) { /* ignore */ } }
   function readLocal() { try { return JSON.parse(localStorage.getItem(lkey())); } catch (e) { return null; } }
+  // iOS Safari: после закрытия клавиатуры нижняя панель иногда «зависает» на её высоте. Пока клавиатура открыта — прячем панель,
+  // после закрытия заставляем браузер пересчитать раскладку.
+  (function kbFix() {
+    const vv = window.visualViewport; if (!vv) return;
+    let open = false;
+    const sync = () => {
+      const now = vv.height < window.innerHeight * 0.78 && /^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName || '');
+      if (now === open) return; open = now;
+      document.body.classList.toggle('kb-open', open);
+      if (!open) setTimeout(() => { window.scrollTo(window.scrollX, window.scrollY + 1); window.scrollTo(window.scrollX, window.scrollY - 1); }, 60);
+    };
+    vv.addEventListener('resize', sync);
+    document.addEventListener('focusout', () => setTimeout(sync, 120));
+    document.addEventListener('focusin', () => setTimeout(sync, 300));
+  })();
+  // Сделали разбор эссе — задание считается выполненным (как «Сохранить попытку»), без дублей одного и того же текста
+  window.addEventListener('ielts:reviewed', (e) => {
+    try {
+      const d = e.detail || {}, p = P(); if (!d.wid || !p) return;
+      p.writes = p.writes || [];
+      const text = String(d.text || '').slice(0, 6000);
+      if (p.writes.some((w) => w.id === d.wid && w.text === text)) return;
+      p.writes.push({ id: d.wid, date: today(), words: (text.match(/[A-Za-z’'-]+/g) || []).length, text });
+      save();
+    } catch (x) { /* ignore */ }
+  });
   function save() {
     if (!user) return;
     ver++; syncState = 'pending'; writeLocal(true);
@@ -991,7 +1017,7 @@
         '<h3>Ошибки и сочетания слов</h3><div id="ltb">' + ltHtml(text, undefined) + '</div><p class="mut">Это проверка формы, не оценка балла.</p>'+(window.Paid && !Paid.enabled ? Paid.button() : '')+(window.Paid&&Paid.enabled?'<div class="stack"><button class="btn" id="wsv">Сохранить попытку</button></div><p class="wsmall"><button class="link" id="wcp">Скопировать промпт для своего ИИ</button> · <button class="link" id="wsc">Вставить ответ ИИ</button></p>':'<div class="stack"><button class="btn p" id="wcp">Скопировать промпт для ИИ</button><button class="btn" id="wsv">Сохранить попытку</button><button class="btn" id="wsc">Вставить ответ ИИ</button></div>'), () => {
         ltCheck(text).then((ms) => { const b = $('#ltb'); if (b) b.innerHTML = ltHtml(text, ms); });
         $('#wcp').onclick = () => { copyText(buildPrompt(k, q, text)); };
-        if (window.Paid) Paid.bind({ kind: k, question: q, text });
+        if (window.Paid) Paid.bind({ kind: k, question: q, text, wid: id });
         $('#wsv').onclick = () => { p.writes.push({ id, date: today(), words: a.words, text: text.slice(0, 6000) }); save(); closeSheet(); toast('Попытка сохранена'); };
         $('#wsc').onclick = () => importSheet(p, k, id);
       });

@@ -362,19 +362,21 @@ window.Paid = (function () {
   const STEPS_TXT = ['Проверяю структуру и аргументы…', 'Оцениваю по критериям IELTS…', 'Ищу ошибки и слабые места…', 'Собираю разбор…'];
   function syncEnt(v) { if (!v) return; ent.tests = v.tests || ent.tests || {}; ent.credits = v.credits; ent.free = v.free_left; ent.fnext = v.free_next ? (typeof v.free_next === 'number' ? v.free_next : Date.parse(v.free_next) || 0) : 0; if (v.gift) giftNote(); ent.prem = !!v.premium_until; ent.premium_until = v.premium_until || ''; ent.ban = !!v.banned; ent.used = DAILY - (v.daily_left || 0);
     ent.mleft = v.month_left == null ? null : v.month_left; ent.club = v.club || 0; ent.club_until = v.club_until || ''; save(); }
+  // Разбор сделан — сообщаем приложению, чтобы задание отметилось выполненным
+  function reviewed(ctx) { try { if (ctx && ctx.wid) window.dispatchEvent(new CustomEvent('ielts:reviewed', { detail: { wid: ctx.wid, text: ctx.text } })); } catch (e) { /* ignore */ } }
   function run(opt) {
     if (real() && CTX && window.Cloud && Cloud.review) return runReal(opt);
     let tier;
     if (ent.prem && dailyLeft() > 0) { ent.used = (ent.used || 0) + 1; if (ent.mleft != null) ent.mleft--; tier = 'paid'; } else if (ent.credits > 0) { ent.credits--; tier = 'paid'; } else { ent.free--; tier = 'free'; }
     save();
-    const pr = progress('Читаю текст', STEPS_TXT, 3000); setTimeout(() => pr.done(() => render(demoData(tier))), 3000);
+    const pr = progress('Читаю текст', STEPS_TXT, 3000); setTimeout(() => { reviewed(CTX); pr.done(() => render(demoData(tier))); }, 3000);
   }
   async function runReal(opt) {
     const ctx = { ...CTX }, owner = H.archiveOwner();
     if (!opt) {
       try {
         const saved = (await archived()).reverse().find(r => r.result.tier === 'paid' && r.kind === ctx.kind && r.question === ctx.question && r.text === ctx.text);
-        if (saved) { render(saved.result, saved.text, saved.prev); return; }
+        if (saved) { reviewed(ctx); render(saved.result, saved.text, saved.prev); return; }
       } catch { /* A new review can still be generated. */ }
     }
     const words = (ctx.text.match(/[A-Za-z’'-]+/g) || []).length;
@@ -386,6 +388,7 @@ window.Paid = (function () {
       const prev = prevFor(ctx), ts = Date.now();
       if (owner !== H.archiveOwner()) return;
       remember(r.result, ctx, ts);
+      reviewed(ctx);
       try { await archiveStore('readwrite', store => store.add({ ...ctx, owner, ts, result: r.result, prev: prev && { band: prev.band } })); }
       catch { H.toast('Не удалось сохранить полный разбор на устройстве'); }
       pr.done(() => render(r.result, ctx.text, prev));
@@ -517,9 +520,21 @@ window.Paid = (function () {
       .catch(() => false).finally(() => { freshP = null; });
     return freshP;
   }
+  // Оплатили, но вернулись в приложение не через страницу «оплата прошла» (СБП, приложение банка, закрыли вкладку):
+  // если права выросли по сравнению со снимком перед оплатой — показываем итог покупки
+  function pendingPay() {
+    let b = null; try { b = JSON.parse(LS('ielts_pd_before') || 'null'); } catch (e) { /* ignore */ }
+    if (!b || !b.ts || Date.now() - b.ts > 6 * 36e5) return false;
+    const tb = b.tests || {}, tv = ent.tests || {};
+    const up = (ent.credits || 0) > (b.credits || 0) || (ent.premium_until && ent.premium_until !== b.premium_until) || (ent.club_until && ent.club_until !== b.club_until) || ['L', 'R', 'W'].some((k) => (tv[k] || 0) > (tb[k] || 0));
+    if (!up || PAYRET || document.querySelector('#sheets .sheet')) return false;
+    PAYRET = 'paid'; afterPay(); return true;
+  }
   function onBack() {
     if (document.visibilityState === 'hidden') return;
-    fresh().then((ch) => { if (ch && window.Library && Library.resetW) Library.resetW(); if (ch && window.Ctx && Ctx.render && !document.querySelector('#sheets .sheet')) Ctx.render(); });
+    let pend = false; try { pend = !!JSON.parse(LS('ielts_pd_before') || 'null'); } catch (e) { /* ignore */ }
+    (pend ? fresh(true) : fresh()).then((ch) => {
+      if (pend && pendingPay()) return; if (ch && window.Library && Library.resetW) Library.resetW(); if (ch && window.Ctx && Ctx.render && !document.querySelector('#sheets .sheet')) Ctx.render(); });
   }
   if (document.addEventListener) document.addEventListener('visibilitychange', onBack); if (window.addEventListener) window.addEventListener('focus', onBack);
   async function premium(sec) {
@@ -738,6 +753,7 @@ window.Paid = (function () {
       const m = /[?&]pay=(ok|fail)\b/.exec(location.search || '') || /^#(paid|payfail)\b/.exec(location.hash || '');
       if (m) { PAYRET = m[1] === 'ok' || m[1] === 'paid' ? 'paid' : 'payfail'; try { history.replaceState(null, '', location.pathname + '#today'); } catch (e) { location.hash = '#today'; } }
       document.head.appendChild(css);
+      if (!m) { setTimeout(onBack, 2500); setTimeout(onBack, 8000); } // вдруг оплата прошла, а вернулись мимо страницы «оплата прошла»
       if (PREVIEW) { const b = document.createElement('button'); b.className = 'pd-demo'; b.id = 'pddemo'; b.onclick = demoPanel; document.body.appendChild(b); chip(); setTimeout(chip, 1500); setTimeout(chip, 5000); }
     },
     // HTML кнопки для листа «Анализ текста»
