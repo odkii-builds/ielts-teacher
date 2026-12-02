@@ -53,14 +53,22 @@ window.Paid = (function () {
   ];
   const VOCAB = [['help', 'support / assist'], ['very expensive', 'prohibitively high'], ['bring benefit', 'contribute'], ['problem', 'drawback / downside'], ['limited', 'finite / restricted'], ['good students', 'academically strong students']];
 
-  const DAILY = 3, MONTHLY = 40; // Premium: в сутки и за календарный месяц (по Москве); источник истины — сервер
+  let DAILY = 3; const MONTHLY = 40; // Premium: в сутки и за календарный месяц (по Москве); источник истины — сервер
   // Предложение (цены и фаза) в реальном режиме приходит с сервера (Cloud.offer). Демо повторяет серверные правила этапа 1:
   // базовые цены, скидка запуска выключена; в демо-панели её можно включить, чтобы посмотреть вид.
   const BASE = { prem: 499, one: 99, five: 299, l5: 149, l10: 249, r5: 149, r10: 249, w5: 149, w10: 249 }, LAUNCH = { prem: 299, one: 59, five: 179, l5: 89, l10: 149, r5: 89, r10: 149, w5: 89, w10: 149 };
   let OFFER = null; // { phase, ends, plans:[{sku, price, base}] }
   const promoStart = () => { let v = Number(LS('ielts_pd_promo')); if (!v) { v = Date.now(); LS('ielts_pd_promo', String(v)); } return v; };
   const demoOffer = () => { const on = LS('ielts_pd_force') === 'launch' && Date.now() < promoStart() + PROMO_DAYS * DAY; return { phase: on ? 'launch' : 'base', ends: on ? promoStart() + PROMO_DAYS * DAY : null, plans: Object.keys(BASE).map((k) => { const first = /^[lrw]5$/.test(k) && !ent.firstp && !on; return { sku: k, price: first ? 99 : on ? LAUNCH[k] : BASE[k], base: BASE[k], why: first ? 'first' : on ? 'launch' : 'base' }; }), personal: on ? null : { code: 'DEMO_PROMO', pct: 30, ends: Date.now() + 3 * DAY, applied: LS('ielts_pd_pers') === '1' } }; };
-  const offer = () => OFFER || demoOffer();
+  // Цены с сервера держим заранее (и в памяти телефона), чтобы любая кнопка сразу показывала цену со скидкой запуска
+  try { const c = JSON.parse(LS('ielts_pd_offer') || 'null'); if (c && c.t > Date.now() - 6 * 36e5 && c.o && (!c.o.ends || c.o.ends > Date.now())) OFFER = c.o; } catch (e) { /* ignore */ }
+  let offerAt = 0;
+  async function loadOffer(force) {
+    if (!real() || !window.Cloud || !Cloud.offer) return;
+    if (!force && Date.now() - offerAt < 60000) return;
+    try { const o = (await Cloud.offer(LS('ielts_pd_pcode') || '')).offer; if (o) { OFFER = o; offerAt = Date.now(); LS('ielts_pd_offer', JSON.stringify({ t: Date.now(), o })); } } catch (e) { /* ignore */ }
+  }
+  const offer = () => (OFFER && OFFER.ends && OFFER.ends < Date.now() && OFFER.phase === 'launch' ? demoOffer() : OFFER || demoOffer());
   const phase = () => offer().phase;
   const planOf = (k) => offer().plans.find((x) => x.sku === k) || { sku: k, price: BASE[k], base: BASE[k] };
   let PROMO = null; // { code, sku, price } после проверки на сервере
@@ -97,7 +105,7 @@ window.Paid = (function () {
     '.pd-card{background:var(--s);border-radius:18px;box-shadow:0 0 0 1px var(--line);padding:14px 16px;margin:10px 0}.pd-hero{margin:0 0 8px;padding:18px 16px 16px;border-radius:20px;background:radial-gradient(120% 120% at 0% 0%,rgba(61,123,255,.3),transparent 60%),radial-gradient(100% 100% at 100% 0%,rgba(255,95,162,.22),transparent 62%),var(--s2)}.pd-hero h2{margin:0 0 6px;font-size:22px;line-height:1.2}.pd-hero p{margin:0;color:var(--mut);font-size:14px}' +
     '.pd-plan{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start;text-align:left;width:100%;border:1.5px solid var(--line);background:var(--s);border-radius:18px;padding:14px 16px;margin:10px 0;color:var(--fg)}.pd-plan.on{border-color:var(--acc);background:rgba(79,134,255,.09)}.pd-plan.best{border:1.5px solid transparent;background:linear-gradient(var(--s),var(--s)) padding-box,linear-gradient(110deg,#0045fd,#3d9bff,#ff5fa2) border-box}.pd-plan.best.on{background:linear-gradient(rgba(79,134,255,.12),rgba(79,134,255,.12)),linear-gradient(var(--s),var(--s)) padding-box,linear-gradient(110deg,#0045fd,#3d9bff,#ff5fa2) border-box;background-clip:padding-box,padding-box,border-box}' +
     '.pd-dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);margin-top:2px;grid-row:1/3}.pd-plan.on .pd-dot{border-color:var(--acc);background:radial-gradient(circle,var(--acc) 0 4px,transparent 5px)}.pd-plan b{font-size:16px}.pd-plan .pr{grid-column:2;grid-row:1;font-weight:700;font-size:18px;text-align:right}.pd-plan .pr small{display:block;font-size:11px;font-weight:500;color:var(--mut)}.pd-plan ul{grid-column:1/-1;margin:4px 0 0;padding:0;list-style:none;font-size:13px;color:var(--mut)}.pd-plan li{padding:1px 0}.pd-plan li:before{content:"✓ ";color:var(--ok);font-weight:700}.pd-badge{position:absolute;top:-10px;right:14px;font-size:11px;font-weight:700;color:#fff;padding:3px 10px;border-radius:999px;background:linear-gradient(110deg,#0045fd,#ff5fa2)}' +
-    '.pd-demo{position:fixed;left:12px;bottom:calc(var(--tab,64px) + 12px);z-index:50;background:var(--fg);color:var(--bg);border:0;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.9}.lock .pd-demo{display:none}.pd-note{background:var(--s2);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut);margin:10px 0}.pd-dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin:0 2px;animation:pdd 1s infinite}.pd-dots i:nth-child(2){animation-delay:.15s}.pd-dots i:nth-child(3){animation-delay:.3s}@keyframes pdd{0%,100%{opacity:.25}50%{opacity:1}}.pd-cf{position:fixed;inset:0;width:100%;height:100%;z-index:200;pointer-events:none}@media(prefers-reduced-motion:reduce){.btn.pd-shine{animation:none}}' +
+    '.pd-demo{position:fixed;left:12px;bottom:calc(var(--tab,64px) + 12px);z-index:50;background:var(--fg);color:var(--bg);border:0;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.9}.lock .pd-demo{display:none}.pd-demo.pd-ghost{opacity:0}.pd-note{background:var(--s2);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut);margin:10px 0}.pd-dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin:0 2px;animation:pdd 1s infinite}.pd-dots i:nth-child(2){animation-delay:.15s}.pd-dots i:nth-child(3){animation-delay:.3s}@keyframes pdd{0%,100%{opacity:.25}50%{opacity:1}}.pd-cf{position:fixed;inset:0;width:100%;height:100%;z-index:200;pointer-events:none}@media(prefers-reduced-motion:reduce){.btn.pd-shine{animation:none}}' +
     '.pd-promo{display:inline-block;margin-top:10px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(255,95,162,.16);color:#e0457f}.pd-promo b{font-variant-numeric:tabular-nums}@media(prefers-color-scheme:dark){.pd-promo{color:#ff8fbd}}' +
     '.pd-ready{display:block;width:100%;text-align:left;border:0;border-radius:18px;padding:16px;margin:0 0 12px;color:#fff;background:linear-gradient(120deg,#0045fd,#3d7bff 60%,#8a5cff);font:inherit}.pd-ready .l{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.8}.pd-ready b{display:block;font-size:19px;margin:4px 0 2px}.pd-ready .d{font-size:13.5px;opacity:.85}' +
     '.pd-hint{font-size:14px;color:var(--mut);margin:0 0 12px}.pd-links{display:flex;justify-content:center;gap:18px;margin:10px 0 0}.pd-pick .rowi small{display:block;color:var(--mut);font-size:13px}.pd-st{flex:none;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(79,134,255,.15);color:var(--acc)}.pd-st.ok{background:rgba(74,222,128,.14);color:var(--ok)}' +
@@ -108,6 +116,11 @@ window.Paid = (function () {
     '.pd-prog{margin:26px 0 18px}.pd-pbar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.pd-pbar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#0045fd,#3d9bff,#ff5fa2)}.pd-prow2{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}.pd-prow2 b{font-size:22px;font-variant-numeric:tabular-nums}.pd-prow2 span{font-size:13px;color:var(--mut)}' +
     '.pd-shine{background:linear-gradient(110deg,#1f5bff,#3d8bff 45%,#6aa8ff 55%,#3d8bff 65%,#1f5bff)!important;background-size:250% 100%!important;animation:pds 7s linear infinite!important;box-shadow:0 6px 18px rgba(31,91,255,.25)!important;min-height:54px;border-radius:18px!important;white-space:nowrap;gap:12px}.pd-shine>b{font-weight:700;overflow:hidden;text-overflow:ellipsis}' +
     '.pd-cchip{flex:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);white-space:nowrap}' +
+    '.pd-pm{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:nowrap;margin:2px 0 10px;font-size:13px;white-space:nowrap}.pd-pm span{padding:3px 9px;border-radius:999px;border:1px solid rgba(127,127,127,.3);font-weight:700}.pd-pm i{font-style:normal;color:var(--mut,#6b7280);margin-left:2px}' +
+    '.pd-wow{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 0;padding:13px 16px;border-radius:16px;border:0;cursor:pointer;color:#fff;background:linear-gradient(120deg,#1d4ed8,#2563eb 55%,#7c3aed);font-size:15px;text-align:left;white-space:nowrap;overflow:hidden}.pd-wow b{font-weight:800}.pd-wow i{font-style:normal;margin-left:auto;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2);flex:0 0 auto}' +
+    '.pd-trial{display:block;width:100%;margin:10px 0 0;padding:13px 16px;border-radius:16px;border:1.5px dashed rgba(139,92,246,.7);background:rgba(124,58,237,.12);color:#8b5cf6;font-weight:800;font-size:15.5px;text-align:center;cursor:pointer}' +
+    '.pd-tr{text-align:center}.pd-tr .pd-tr-b{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.04em;padding:5px 12px;border-radius:999px;color:#fff;background:linear-gradient(120deg,#1d4ed8,#7c3aed)}.pd-tr h2{font-size:28px;line-height:1.15;margin:14px 0 6px}.pd-tr .pd-tr-s{font-size:16px;color:#16a34a;font-weight:700;margin:0 0 18px}' +
+    '.pd-steps{position:relative;text-align:left;margin:0 0 18px;padding:4px 0 4px 6px}.pd-step{position:relative;display:flex;gap:14px;padding:0 0 16px}.pd-step:last-child{padding:0}.pd-step i{flex:0 0 30px;height:30px;border-radius:50%;background:#ede9fe;color:#6d28d9;font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;z-index:1}.pd-step.on i{background:linear-gradient(120deg,#2563eb,#7c3aed);color:#fff}.pd-step:not(:last-child):before{content:"";position:absolute;left:14px;top:30px;bottom:0;width:2px;background:#e9e5fb}.pd-step b{display:block;font-size:15.5px}.pd-step span{display:block;font-size:14px;color:var(--mut,#6b7280);margin-top:2px}' +
     '.pd-prem-h{margin:0 0 12px}.pd-prem-h>span{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.04em;padding:4px 10px;border-radius:999px;color:#fff;background:linear-gradient(110deg,#1f5bff,#7a6bff)}.pd-prem-h h2{margin:10px 0 4px}' +
     '.pd-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92vw,420px);background:#111827;color:#fff;padding:14px 18px;border-radius:16px;font:600 15px/1.35 inherit;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:9999;text-align:center}' +
     '.pd-hot{background:linear-gradient(100deg,#0045fd,#3d9bff,#ff5fa2,#3d9bff,#0045fd);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pds 3.5s linear infinite}@media(prefers-reduced-motion:reduce){.pd-hot{animation:none}}' +
@@ -361,7 +374,7 @@ window.Paid = (function () {
   let CTX = null; // { kind, question, text } из листа «Анализ текста»
   const STEPS_TXT = ['Проверяю структуру и аргументы…', 'Оцениваю по критериям IELTS…', 'Ищу ошибки и слабые места…', 'Собираю разбор…'];
   function syncEnt(v) { if (!v) return; ent.tests = v.tests || ent.tests || {}; ent.credits = v.credits; ent.free = v.free_left; ent.fnext = v.free_next ? (typeof v.free_next === 'number' ? v.free_next : Date.parse(v.free_next) || 0) : 0; if (v.gift) giftNote(); ent.prem = !!v.premium_until; ent.premium_until = v.premium_until || ''; ent.ban = !!v.banned; ent.used = DAILY - (v.daily_left || 0);
-    ent.mleft = v.month_left == null ? null : v.month_left; ent.club = v.club || 0; ent.club_until = v.club_until || ''; save(); }
+    ent.mleft = v.month_left == null ? null : v.month_left; ent.club = v.club || 0; ent.club_until = v.club_until || ''; ent.trial = !!v.trial; ent.trial_ok = !!v.trial_ok; DAILY = v.daily_cap || 3; ent.used = DAILY - (v.daily_left || 0); save(); }
   // Разбор сделан — сообщаем приложению, чтобы задание отметилось выполненным
   function reviewed(ctx) { try { if (ctx && ctx.wid) window.dispatchEvent(new CustomEvent('ielts:reviewed', { detail: { wid: ctx.wid, text: ctx.text } })); } catch (e) { /* ignore */ } }
   function run(opt) {
@@ -537,29 +550,54 @@ window.Paid = (function () {
       if (pend && pendingPay()) return; if (ch && window.Library && Library.resetW) Library.resetW(); if (ch && window.Ctx && Ctx.render && !document.querySelector('#sheets .sheet')) Ctx.render(); });
   }
   if (document.addEventListener) document.addEventListener('visibilitychange', onBack); if (window.addEventListener) window.addEventListener('focus', onBack);
+  // ---------- Пробный Premium на 7 дней (без карты) ----------
+  const trialOk = () => !ent.prem && !ent.ban && (real() ? !!ent.trial_ok : LS('ielts_pd_trial') !== '1');
+  const trialBtn = (id) => (trialOk() ? '<button class="pd-trial" id="' + id + '">Попробовать 7 дней бесплатно</button>' : '');
+  const bindTrial = (id, from) => { const b = document.getElementById(id); if (b) b.onclick = () => { ev('trial_view_' + from); trialScreen(); }; };
+  const devId = () => { let d = LS('ielts_dev'); if (!d || !/^[A-Za-z0-9_-]{16,64}$/.test(d)) { const a = new Uint8Array(16); crypto.getRandomValues(a); d = 'd' + Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); LS('ielts_dev', d); } return d; };
+  const dayFmt = (ms) => new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  function trialScreen() {
+    const now = Date.now(), D = 864e5;
+    const steps = [['1', 'Сегодня', 'Открываются все тесты и разбор эссе (1 в день)', true], ['5', dayFmt(now + 4 * D), 'Напомним письмом, что пробный скоро закончится'], ['7', dayFmt(now + 7 * D), 'Premium выключится сам. Продлить можно, если понравится']];
+    H.openSheet('<div class="pd-tr"><span class="pd-tr-b">✦ Premium</span><h2>7 дней Premium бесплатно</h2><p class="pd-tr-s">Без карты. Ничего не спишется</p>' +
+      '<div class="pd-steps">' + steps.map(([n, t, d, on]) => '<div class="pd-step' + (on ? ' on' : '') + '"><i>' + n + '</i><div><b>' + esc(t) + '</b><span>' + esc(d) + '</span></div></div>').join('') + '</div>' +
+      '<div class="stack"><button class="btn pd-shine" id="trgo"><b>Начать 7 дней бесплатно</b></button><button class="btn" id="trno">Не сейчас</button></div></div>', () => {
+      document.getElementById('trno').onclick = () => H.closeSheet();
+      document.getElementById('trgo').onclick = async () => {
+        const b = document.getElementById('trgo'); b.disabled = true; b.textContent = 'Включаем…';
+        try {
+          if (real()) syncEnt((await Cloud.trial(devId())).ent);
+          else { ent.prem = true; ent.trial = true; ent.trial_ok = false; ent.used = 0; DAILY = 1; ent.premium_until = new Date(Date.now() + 7 * 864e5).toISOString(); LS('ielts_pd_trial', '1'); save(); }
+          ev('trial_start'); H.closeSheet(); confetti(); H.toast('Premium включён на 7 дней');
+          try { window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) { /* ignore */ }
+        } catch (e) { b.disabled = false; b.innerHTML = '<b>Начать 7 дней бесплатно</b>'; H.toast(String(e.message || e)); }
+      };
+    });
+  }
   async function premium(sec) {
-    sec = /^[LRW]$/.test(sec || '') ? sec : 'R'; ev('prem_sheet_' + sec);
-    await fresh(true);
+    const any = !/^[LRW]$/.test(sec || ''); sec = any ? 'R' : sec; ev(any ? 'prem_sheet_any' : 'prem_sheet_' + sec);
+    await Promise.all([fresh(true), loadOffer()]);
     if (ent.prem) return premiumActive(sec);
     const pts = [
       ['M4 19h16M6 15v-4m6 4V5m6 10V8', 'Чтение, аудирование и письмо', 'Все тесты открыты, не нужно ждать неделю'],
       ['M5 5h14v14H5zM8 9h8m-8 4h5', '3 полных разбора эссе в день', 'Band по 4 критериям и твой текст на Band 7'],
       ['m4 16 6-6 4 3 6-8m-5 0h5v5', 'Новые тесты каждую неделю', 'Попадают к тебе сразу, в день выхода']
     ];
-    H.openSheet('<div class="pd-prem-h"><span>✦ Premium</span><h2>' + esc(PREM_HEAD[sec]) + '</h2><p class="mut">Бесплатно — один новый тест в неделю. С Premium открыто всё, плюс разборы эссе.</p></div>' +
+    H.openSheet('<div class="pd-prem-h"><span>✦ Premium</span><h2>' + esc(any ? 'Все тесты и разборы — сразу' : PREM_HEAD[sec]) + '</h2><p class="mut">Бесплатно — один новый тест в неделю. С Premium открыто всё, плюс разборы эссе.</p></div>' +
       '<div class="pd-card review-features">' + pts.map(([path, t, d]) => '<div class="pd-feat"><span class="review-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></span><div class="g"><b>' + t + '</b><span class="d">' + d + '</span></div></div>').join('') + '</div>' +
-      '<div class="stack"><button class="btn pd-shine" id="pmgo">' + cta('Оформить Premium', price('prem') + ' ₽ / мес') + '</button>' +
-      '<button class="btn" id="pmpk">Или пакет тестов</button></div><p class="pd-links"><button class="pd-link" id="pmno">Пока позанимаюсь бесплатно</button></p>', () => {
+      '<div class="stack"><button class="btn pd-shine" id="pmgo">' + cta('Открыть всё', price('prem') + ' ₽ / 30 дн') + '</button>' +
+      '<button class="btn" id="pmpk">Или пакет тестов</button>' + trialBtn('pmtr') + '</div><p class="pd-links"><button class="pd-link" id="pmno">Пока позанимаюсь бесплатно</button></p>', () => {
       document.getElementById('pmgo').onclick = () => { ev('prem_sheet_go'); paywall(undefined, sec); };
       document.getElementById('pmpk').onclick = () => { ev('prem_sheet_pack'); paywall('pack', sec); };
       document.getElementById('pmno').onclick = () => H.closeSheet();
+      bindTrial('pmtr', 'prem');
     });
   }
   async function paywall(initial, sec) {
     let sel = 'prem'; PROMO = null; SHOPSEC = /^[LRW]$/.test(sec || '') ? sec : '';
     if (real()) {
       const pc = LS('ielts_pd_pcode') || '';
-      try { OFFER = (await Cloud.offer(pc)).offer; } catch (e) {
+      try { OFFER = (await Cloud.offer(pc)).offer; offerAt = Date.now(); LS('ielts_pd_offer', JSON.stringify({ t: Date.now(), o: OFFER })); } catch (e) {
         // Личный код истёк: забываем его и показываем обычные цены
         if (pc) { LS('ielts_pd_pcode', null); try { OFFER = (await Cloud.offer()).offer; } catch (e2) { H.toast(String(e2.message || e2)); return; } } else { H.toast(String(e.message || e)); return; }
       }
@@ -579,11 +617,12 @@ window.Paid = (function () {
     const pers = phase() !== 'launch' ? offer().personal : null;
     const persRow = () => (pers ? '<label class="pd-prow' + (pers.applied ? ' on' : '') + '"><span class="g"><span class="t">Мой промокод · <b class="pd-off">−' + pers.pct + '%</b></span><b class="c">' + esc(pers.code) + '</b><span class="t">Действует до ' + esc(new Date(pers.ends).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</span></span><input type="checkbox" class="pd-sw" id="pdpers"' + (pers.applied ? ' checked' : '') + ' aria-label="Применить мой промокод"></label>' : '');
     H.openSheet('<div class="pd-hero"><h2>' + (CTX && !SHOPSEC ? 'Узнай свой балл' : 'Выберите доступ') + '</h2><p>' + (SHOPSEC ? 'Пакет тестов ' + SEC[SHOPSEC] + ' навсегда или Premium: открыто всё сразу.' : CTX ? (capHit() ? (monthLeft() <= 0 ? 'Premium: разборы на этот месяц закончились (' + MONTHLY + ' из ' + MONTHLY + '). Эссе сохранено — можно разобрать разово.' : 'Premium: на сегодня использованы все ' + DAILY + ' разбора, завтра снова ' + DAILY + '. Эссе сохранено — если нужно сейчас, разбери разово.') : 'Эссе сохранено. После оплаты нажми «Разобрать» — эссе не потеряется.') : 'Один разбор для текущего эссе или Premium для регулярной практики.') + '</p>' + promoPill() + '</div>' +
-      '<div id="pdopts">' + draw() + '</div>' +
+      '<div id="pdopts">' + draw() + '</div>' + trialBtn('pdtr') +
       '<div id="pdpersw">' + persRow() + '</div>' +
       '<div id="pdpc"><button class="pd-link" id="pdpcb">' + (pers ? 'Ввести другой промокод' : 'У меня есть промокод') + '</button></div>' +
+      '<p class="pd-pm" aria-label="Способы оплаты: карта, СБП, SberPay, T-Pay"><span>Карта</span> <span>СБП</span> <span>SberPay</span> <span>T-Pay</span></p>' +
       '<div class="stack"><button class="btn pd-shine" id="pdpay">' + label() + '</button><button class="btn" id="pdback">Не сейчас</button></div>' +
-      '<p class="mut" style="text-align:center;margin:12px 0 0">Карта или СБП через Robokassa · чек на e-mail · без подписки и автопродления. Нажимая «Оплатить», вы принимаете <a href="' + PAY + '/premium-info/#oferta" target="_blank" rel="noopener">оферту</a> и <a href="' + PAY + '/premium-info/#policy" target="_blank" rel="noopener">политику</a>. Вопросы: <a href="mailto:contact@odkii-builds.ru">contact@odkii-builds.ru</a></p>', () => {
+      '<p class="mut" style="text-align:center;margin:12px 0 0">Оплата через Robokassa · чек на e-mail · без подписки и автопродления. Нажимая «Оплатить», вы принимаете <a href="' + PAY + '/premium-info/#oferta" target="_blank" rel="noopener">оферту</a> и <a href="' + PAY + '/premium-info/#policy" target="_blank" rel="noopener">политику</a>. Вопросы: <a href="mailto:contact@odkii-builds.ru">contact@odkii-builds.ru</a></p>', () => {
       if (phase() === 'launch') startTick();
       const wrap = document.getElementById('pdopts'), upd = () => { wrap.innerHTML = draw(); document.getElementById('pdpay').innerHTML = label(); };
       wrap.onclick = (e) => { const b = e.target.closest('.pd-plan'); if (!b) return; sel = b.dataset.k; if (PROMO && PROMO.sku !== sel) recheckPromo(sel, upd); ev('plan_select'); upd(); };
@@ -602,6 +641,7 @@ window.Paid = (function () {
       };
       document.getElementById('pdback').onclick = () => (!SHOPSEC && CTX ? stay() : H.closeSheet());
       document.getElementById('pdpay').onclick = () => (real() ? pay(sel) : demoPay(sel));
+      bindTrial('pdtr', 'pay');
     });
   }
   async function applyPromo(code, sku, upd) {
@@ -619,7 +659,7 @@ window.Paid = (function () {
     const b = document.getElementById('pdpay'); if (b) { b.disabled = true; b.textContent = 'Открываем оплату…'; }
     try {
       const r = await Cloud.checkout(sku, PROMO && PROMO.sku === sku ? PROMO.code : (offer().personal && offer().personal.applied ? offer().personal.code : ''));
-      LS('ielts_pd_before', JSON.stringify({ credits: ent.credits, prem: ent.prem ? 1 : 0, premium_until: ent.premium_until || '', club_until: ent.club_until || '', tests: ent.tests || {}, sec: SHOPSEC, inv: r.inv, ts: Date.now() }));
+      LS('ielts_pd_before', JSON.stringify({ sku, credits: ent.credits, prem: ent.prem ? 1 : 0, premium_until: ent.premium_until || '', club_until: ent.club_until || '', tests: ent.tests || {}, sec: SHOPSEC, inv: r.inv, ts: Date.now() }));
       if (CTX && CTX.text) LS('ielts_pd_draft', JSON.stringify({ kind: CTX.kind, question: CTX.question, text: CTX.text, ts: Date.now() }));
       ev('checkout_start');
       location.href = r.url;
@@ -693,7 +733,17 @@ window.Paid = (function () {
   async function afterPay() {
     const ret = PAYRET; PAYRET = '';
     if (!ret || !window.Cloud) return;
-    if (ret === 'payfail') { H.openSheet('<h2>Оплата не завершена</h2><p class="review-quota">Проверьте статус заказа в покупках перед повторной оплатой.</p><button class="btn p" id="pdorders">Мои покупки</button>', () => { document.getElementById('pdorders').onclick = myOrders; }); return; }
+    if (ret === 'payfail') {
+      ev('pay_fail'); let bf = {}; try { bf = JSON.parse(LS('ielts_pd_before') || '{}'); } catch (e) { /* ignore */ }
+      H.openSheet('<div class="pd-tr"><h2>Оплата не прошла</h2><p class="mut" style="margin:0 0 16px">Повторить можно за минуту. Если деньги всё же списались, доступ появится сам.</p>' +
+        '<div class="stack"><button class="btn pd-shine" id="pfagain"><b>Попробовать ещё раз</b></button>' + trialBtn('pftr') + '</div>' +
+        '<p class="pd-links"><button class="pd-link" id="pdorders">Мои покупки</button></p></div>', () => {
+        document.getElementById('pfagain').onclick = () => { ev('pay_fail_retry'); paywall(undefined, bf.sec || ''); };
+        document.getElementById('pdorders').onclick = myOrders;
+        bindTrial('pftr', 'fail');
+      });
+      return;
+    }
     ev('pay_return');
     let before = {}; try { before = JSON.parse(LS('ielts_pd_before') || '{}'); } catch (e) { /* ignore */ }
     H.openSheet('<h2>Подтверждаем оплату</h2><p class="mut" style="margin-top:-6px">Ждём подтверждение от банка. Обычно это несколько секунд.</p><p class="pd-dots" style="text-align:center;margin:30px 0">&nbsp;<i></i><i></i><i></i></p>');
@@ -728,13 +778,31 @@ window.Paid = (function () {
   }
 
   const cta = (label, pill) => '<b>' + esc(label) + '</b>' + (pill ? '<span class="pd-cchip">' + esc(pill) + '</span>' : '');
-  function chip() { const b = document.getElementById('pddemo'); if (b) b.textContent = 'ПРЕВЬЮ · ' + (real() ? 'тест-оплата' : 'демо'); }
+  function chip() { const b = document.getElementById('pddemo'); if (b) { b.textContent = 'ПРЕВЬЮ · ' + (real() ? 'тест-оплата' : 'демо'); b.classList.toggle('pd-ghost', LS('ielts_pd_chip') === '0'); } }
+  // Съёмка видео (только превью): отметить тесты пройденными на нужный балл и спрятать плашку
+  const filmGet = () => { try { return JSON.parse(LS('ielts_film') || 'null') || {}; } catch (e) { return {}; } };
+  const filmHtml = () => { const f = filmGet(); const n = (f.R || []).length + (f.L || []).length; return '<h3>Съёмка видео</h3><p class="mut" style="margin-top:-6px">Отметки видны только в этом браузере и не попадают в аккаунт.</p><div class="stack"><label class="mut" for="pdband">Балл для отмеченных тестов</label><input id="pdband" type="number" inputmode="decimal" step="0.5" min="4" max="9" value="' + esc(String(f.band || 7)) + '">' +
+    '<button class="btn' + (f.tap ? ' p' : '') + '" data-f="tap">' + (f.tap ? 'Выключить отметки тапом' : 'Включить: тап по тексту или аудированию отмечает его пройденным') + '</button>' +
+    '<button class="btn" data-f="clear">Снять все отметки' + (n ? ' (' + n + ')' : '') + '</button>' +
+    '<button class="btn" data-f="chip">' + (LS('ielts_pd_chip') === '0' ? 'Показать плашку «Превью»' : 'Спрятать плашку «Превью»') + '</button></div>' +
+    '<p class="mut">Спрятанная плашка остаётся на месте: нажми слева внизу над меню, и эта панель откроется.</p>'; };
+  function filmClick(b) {
+    const f = filmGet(), v = b.dataset.f, bi = document.getElementById('pdband'), band = bi ? parseFloat(bi.value) : NaN;
+    if (band >= 1 && band <= 9) f.band = Math.round(band * 2) / 2;
+    if (v === 'tap') f.tap = !f.tap;
+    if (v === 'clear') { f.R = []; f.L = []; }
+    if (v === 'chip') LS('ielts_pd_chip', LS('ielts_pd_chip') === '0' ? null : '0');
+    LS('ielts_film', JSON.stringify(f)); chip(); H.closeSheet();
+    H.toast(v === 'tap' ? (f.tap ? 'Тапай по тестам, чтобы отметить' : 'Отметки тапом выключены') : v === 'clear' ? 'Отметки сняты' : v === 'chip' ? (LS('ielts_pd_chip') === '0' ? 'Плашка спрятана' : 'Плашка видна') : 'Готово');
+    if (window.Ctx && Ctx.render) Ctx.render();
+  }
   function demoPanel() {
-    H.openSheet('<h2>Демо-состояние</h2><p class="mut" style="margin-top:-6px">Только в превью. Так будет выглядеть приложение у разных пользователей.</p><div class="stack">' +
+    H.openSheet('<h2>Демо-состояние</h2><p class="mut" style="margin-top:-6px">Только в превью. Так будет выглядеть приложение у разных пользователей.</p>' + filmHtml() + '<h3>Состояние аккаунта</h3><div class="stack">' +
       '<button class="btn" data-s="new">Новый пользователь (1 бесплатный)</button><button class="btn" data-s="used">Бесплатный использован</button><button class="btn" data-s="paid">Есть 5 оплаченных разборов</button><button class="btn" data-s="prem">Premium активен (использовано 2 из 3)</button><button class="btn" data-s="ban">Доступ к ИИ запрещён админом</button></div><h3>Режим</h3><div class="stack"><button class="btn" data-r="1">Реальный режим: сервер, ИИ, тестовая оплата Robokassa</button><button class="btn" data-r="0">Демо-пример</button></div><h3>Скидка запуска (демо)</h3><div class="stack"><button class="btn" data-p="launch">Включить на 7 дней</button><button class="btn" data-p="none">Без скидки (как на сервере по умолчанию)</button><button class="btn" data-p="reset">Сбросить: таймер и «Новое»</button></div>', (el) => {
-      el.onclick = (e) => { const rb = e.target.closest('[data-r]'); if (rb) { LS('ielts_pd_real', rb.dataset.r === '1' ? '1' : '0'); setTimeout(chip, 0); H.toast(rb.dataset.r === '1' ? 'Реальный ИИ включён' : 'Демо-пример'); H.closeSheet(); return; } const pb = e.target.closest('[data-p]'); if (pb) { const v = pb.dataset.p; if (v === 'reset') { ['ielts_pd_promo', 'ielts_pd_force', 'ielts_pd_seen_w', 'ielts_pd_seen_ai'].forEach((k) => LS(k, null)); } else { LS('ielts_pd_force', v === 'launch' ? 'launch' : null); if (v === 'launch') LS('ielts_pd_promo', String(Date.now())); } H.toast('Готово'); H.closeSheet(); return; }
+      const bi = el.querySelector('#pdband'); if (bi) bi.onchange = () => { const f = filmGet(), v = parseFloat(bi.value); if (v >= 1 && v <= 9) { f.band = Math.round(v * 2) / 2; LS('ielts_film', JSON.stringify(f)); } };
+      el.onclick = (e) => { const fb = e.target.closest('[data-f]'); if (fb) { filmClick(fb); return; } const rb = e.target.closest('[data-r]'); if (rb) { LS('ielts_pd_real', rb.dataset.r === '1' ? '1' : '0'); setTimeout(chip, 0); H.toast(rb.dataset.r === '1' ? 'Реальный ИИ включён' : 'Демо-пример'); H.closeSheet(); return; } const pb = e.target.closest('[data-p]'); if (pb) { const v = pb.dataset.p; if (v === 'reset') { ['ielts_pd_promo', 'ielts_pd_force', 'ielts_pd_seen_w', 'ielts_pd_seen_ai'].forEach((k) => LS(k, null)); } else { LS('ielts_pd_force', v === 'launch' ? 'launch' : null); if (v === 'launch') LS('ielts_pd_promo', String(Date.now())); } H.toast('Готово'); H.closeSheet(); return; }
         const b = e.target.closest('[data-s]'); if (!b) return; const s = b.dataset.s;
-        ent = { free: s === 'new' ? 1 : 0, credits: s === 'paid' ? 5 : 0, prem: s === 'prem', ban: s === 'ban', used: s === 'prem' ? 2 : 0 }; save(); H.toast('Состояние: ' + b.textContent); H.closeSheet(); };
+        if (s === 'new') LS('ielts_pd_trial', null); DAILY = 3; ent = { free: s === 'new' ? 1 : 0, credits: s === 'paid' ? 5 : 0, prem: s === 'prem', ban: s === 'ban', used: s === 'prem' ? 2 : 0 }; save(); H.toast('Состояние: ' + b.textContent); H.closeSheet(); };
     });
   }
 
@@ -753,7 +821,10 @@ window.Paid = (function () {
       const m = /[?&]pay=(ok|fail)\b/.exec(location.search || '') || /^#(paid|payfail)\b/.exec(location.hash || '');
       if (m) { PAYRET = m[1] === 'ok' || m[1] === 'paid' ? 'paid' : 'payfail'; try { history.replaceState(null, '', location.pathname + '#today'); } catch (e) { location.hash = '#today'; } }
       document.head.appendChild(css);
-      if (!m) { setTimeout(onBack, 2500); setTimeout(onBack, 8000); } // вдруг оплата прошла, а вернулись мимо страницы «оплата прошла»
+      // Ссылка из писем …/#premium: открыть окно Premium поверх «Сегодня»
+      const goPrem = () => { if (location.hash !== '#premium') return; try { history.replaceState(null, '', location.pathname + '#today'); } catch (e) { location.hash = '#today'; } setTimeout(() => premium(''), 900); };
+      goPrem(); window.addEventListener('hashchange', goPrem);
+      if (!m) { setTimeout(onBack, 2500); setTimeout(onBack, 8000); setTimeout(() => loadOffer(true), 1500); } // вдруг оплата прошла, а вернулись мимо страницы «оплата прошла»
       if (PREVIEW) { const b = document.createElement('button'); b.className = 'pd-demo'; b.id = 'pddemo'; b.onclick = demoPanel; document.body.appendChild(b); chip(); setTimeout(chip, 1500); setTimeout(chip, 5000); }
     },
     // HTML кнопки для листа «Анализ текста»
@@ -786,6 +857,13 @@ window.Paid = (function () {
     },
     // после входа и первого показа экрана (app.js)
     resume() { if (enabled && PAYRET && real()) setTimeout(afterPay, 300); },
+    // Строка после результата теста: следующий тест сразу (Premium или пробный). Без Premium и без бана.
+    wowHtml(sec) {
+      if (!enabled || ent.prem || ent.ban) return '';
+      const d = String(Math.floor(Date.now() / 864e5)); if (LS('ielts_wow_day') !== d) { LS('ielts_wow_day', d); ev('wow_show'); }
+      return '<button class="pd-wow" id="pdwow" data-sec="' + esc(sec || '') + '"><span>✦</span><b>Следующий тест — сейчас</b><i>' + (trialOk() ? '7 дней бесплатно' : 'без ожидания недели') + '</i></button>';
+    },
+    wowBind() { const b = document.getElementById('pdwow'); if (b) b.onclick = () => { ev('wow_click'); if (trialOk()) trialScreen(); else premium(b.dataset.sec); }; },
     _state: () => ent, _render: render, _demo: demoData, errorsToLog,
   };
 }());

@@ -20,9 +20,13 @@ window.Cloud = (function () {
     return j;
   }
   function out() { try { localStorage.removeItem(TK); } catch (e) { /* ignore */ } subs.forEach((f) => f('SIGNED_OUT', null)); }
+  // Метка источника из ссылки (?src=ig_teacher): запоминаем первую на 30 дней, отправляем при регистрации
+  try { const m = /[?&]src=([a-z0-9_]{1,24})/i.exec(location.search); const old = JSON.parse(localStorage.getItem('ielts_src') || 'null');
+    if (m && !(old && old.t > Date.now() - 30 * 864e5)) localStorage.setItem('ielts_src', JSON.stringify({ s: m[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
+  const srcTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_src') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
   async function auth(a, email, password, code) {
     try {
-      const j = await call(a, { email, password, code });
+      const j = await call(a, a === 'signup' ? { email, password, code, src: srcTag() } : { email, password, code });
       try { localStorage.setItem(TK, j.token); } catch (e) { /* ignore */ }
       const session = { user: j.user, access_token: j.token };
       subs.forEach((f) => f('SIGNED_IN', session));
@@ -54,6 +58,7 @@ window.Cloud = (function () {
     async checkout(sku, promo) { return call('checkout', { token: tok(), sku, promo: promo || undefined }); },
     async myOrders() { return call('my_orders', { token: tok() }); },
     async ev(k) { return call('ev', { token: tok(), k }); },
+    async trial(dev) { return call('trial_start', { token: tok(), dev }); },
     // Лист ожидания клуба: join=true встаёт в очередь (повтор безопасен), join=false только статус.
     // tg: ник Telegram «@ник» (при join обязателен; уже записанным его можно добавить или поменять)
     async clubWait(join, tg) { return call('club_wait', { token: tok(), join: !!join, tg: tg || undefined }); },

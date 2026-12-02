@@ -1137,9 +1137,9 @@
     if (done) {
       const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40);
       const band = E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled);
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div>' + (items.length > 1 ? '<div class="mut">≈ band ' + band + ' (пересчёт на 40 вопросов, приблизительно)</div>' : '') + '</div><div class="stack" style="margin-top:12px"><button class="btn retry-top" id="rretry">↻ Пройти заново</button><button class="btn" id="rerr">Добавить ошибки в журнал</button></div>';
+      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div>' + (items.length > 1 ? '<div class="mut">≈ band ' + band + ' (пересчёт на 40 вопросов, приблизительно)</div>' : '') + '</div>' + (window.Paid && Paid.wowHtml ? Paid.wowHtml('R') : '') + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="rretry">↻ Пройти заново</button><button class="btn" id="rerr">Добавить ошибки в журнал</button></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="rsub">Сдать</button></div>';
-    paint(h, !RS.painted); RS.painted = true;
+    paint(h, !RS.painted); RS.painted = true; if (window.Paid && Paid.wowBind) Paid.wowBind();
     if (!done) bindTimer(t.minutes, 'r' + id);
     bindQ(ans);
     const sub = $('#rsub'); if (sub) sub.onclick = () => {
@@ -1243,9 +1243,9 @@
     });
     if (done) {
       const raw = items.filter(ok).length; const full = !pn;
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div><div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div>' + (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '') + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="lsub">Сдать</button></div>';
-    paint(h, !LS.painted); LS.painted = true;
+    paint(h, !LS.painted); LS.painted = true; if (window.Paid && Paid.wowBind) Paid.wowBind();
     bindQ(ans);
     const refresh = () => {
       $$('[data-lp]').forEach((b) => {
