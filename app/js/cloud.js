@@ -21,7 +21,7 @@ window.Cloud = (function () {
   }
   function out() { try { localStorage.removeItem(TK); } catch (e) { /* ignore */ } subs.forEach((f) => f('SIGNED_OUT', null)); }
   // Метка источника из ссылки (?src=ig_teacher): запоминаем первую на 30 дней, отправляем при регистрации
-  try { const m = /[?&]src=([a-z0-9_]{1,24})/i.exec(location.search); const old = JSON.parse(localStorage.getItem('ielts_src') || 'null');
+  try { const m = /[?&](?:src|utm_source)=([a-z0-9_]{1,24})/i.exec(location.search); const old = JSON.parse(localStorage.getItem('ielts_src') || 'null');
     if (m && !(old && old.t > Date.now() - 30 * 864e5)) localStorage.setItem('ielts_src', JSON.stringify({ s: m[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
   const srcTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_src') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
   async function auth(a, email, password, code) {
