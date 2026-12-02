@@ -488,12 +488,20 @@
   // Лимит «в работе»: новые слова добавляются, только пока незакрытых меньше, чем «карточек за раз» (+ добавленные вручную «ещё»)
   const inWork = (p) => p.cards.filter((c) => c.seen && !c.mastered).length;
   const wipCap = (p) => Math.max(1, Number(p.newPerDay) || 10) + ((p.newToday && p.newToday.extra) || 0);
-  const newLeft = (p) => Math.max(0, Math.min(p.newPerDay + (p.newToday.extra || 0) - p.newToday.n, wipCap(p) - inWork(p)));
+  // Партиями: берём N новых слов и учим их до конца; следующая партия — только когда в работе не осталось ни одного слова
+  const batchSize = (p) => Math.max(1, Number(p.newPerDay) || 10);
+  function batchLeft(p) {
+    if (!(p.batchLeft > 0) && inWork(p) === 0) p.batchLeft = batchSize(p);
+    return Math.max(0, p.batchLeft || 0);
+  }
+  const newLeft = (p) => Math.max(0, Math.min(batchLeft(p) + (p.newToday.extra || 0), wipCap(p) - inWork(p)));
+  const takeNew = (p) => { p.newToday.n += 1; if (p.batchLeft > 0) p.batchLeft -= 1; else if (p.newToday.extra > 0) p.newToday.extra -= 1; };
   // Разгрузить: лишние «в работе» (меньше всего натренированные, взятые последними) возвращаются в новые
   function unload(p) {
     const cap = Math.max(1, Number(p.newPerDay) || 10), work = p.cards.filter((c) => c.seen && !c.mastered);
     if (work.length <= cap) return 0;
     const extra = work.slice().sort((a, b) => (a.lv || 0) - (b.lv || 0) || (b.fs || '').localeCompare(a.fs || '')).slice(0, work.length - cap);
+    p.batchLeft = 0;
     extra.forEach((c) => { c.seen = false; c.lv = 0; c.reps = 0; c.interval = 0; c.due = null; delete c.ls; delete c.fs; delete c.rv; });
     return extra.length;
   }
@@ -534,7 +542,7 @@
     const p = P(); const el = $('#csub'); if (!el) return;
     const w = inWork(p), cap = Math.max(1, Number(p.newPerDay) || 10);
     el.innerHTML = esc(p.cards.filter((c) => c.mastered).length + ' выучено из ' + p.cards.length + ' · в работе ' + w) +
-      (w > cap ? ' <button class="chip" id="cunl" style="margin-left:6px">Разгрузить до ' + cap + '</button>' : w >= cap ? '<br><span class="mut" style="font-size:12.5px">Новые слова появятся, когда выучишь хотя бы одно из этих ' + w + '</span>' : '');
+      (w > cap ? ' <button class="chip" id="cunl" style="margin-left:6px">Разгрузить до ' + cap + '</button>' : w > 0 && !(p.batchLeft > 0) ? '<br><span class="mut" style="font-size:12.5px">Новые ' + cap + ' слов появятся, когда выучишь все текущие (осталось ' + w + ')</span>' : '');
     const u = $('#cunl'); if (u) u.onclick = () => {
       if (!confirm('В работе ' + w + ' слов. Оставить ' + cap + ' самых натренированных, а остальные ' + (w - cap) + ' вернуть в новые? Они придут позже, по одному.')) return;
       const n = unload(p); sess = null; cst.cur = null; save(); ensureSess(p); toast('Вернули в новые: ' + n); drawCards();
@@ -547,7 +555,7 @@
   function applyRate(p, c, q) {
     c.rv = (c.rv || 0) + 1;
     const t0 = today();
-    if (!c.seen) p.newToday.n += 1;
+    if (!c.seen) takeNew(p);
     if (!c.fs) c.fs = t0; c.ls = t0;
     if (c.mastered) {
       const r = E.reviewMastered(c, q, t0); sess.doneM[c.id] = true;
@@ -610,7 +618,7 @@
       ltCheck(s).then((ms) => { if (cst.mine === s && cst.step === 'a') { const own = (cst.res.issues || []).filter((x) => !(ms || []).some((m) => m.offset < x.offset + x.length && x.offset < m.offset + m.length)); cst.lt = ms === null && !own.length ? null : (ms || []).concat(own); drawLearn(); } });
     };
     const fb = $('#favb'); if (fb) fb.onclick = () => { c.fav = !c.fav; if (!c.fav) delete c.fav; save(); fb.textContent = c.fav ? '★' : '☆'; fb.setAttribute('aria-pressed', c.fav ? 'true' : 'false'); toast(c.fav ? 'Добавлено в избранное' : 'Убрано из избранного'); };
-    const m = $('#mst'); if (m) m.onclick = () => { if (!c.seen) p.newToday.n += 1; E.master(c, today()); sess.last = c.id; save(); cst.cur = null; toast('Выучено — повторю через 3 дня'); refill(p); drawCards(); };
+    const m = $('#mst'); if (m) m.onclick = () => { if (!c.seen) takeNew(p); E.master(c, today()); sess.last = c.id; save(); cst.cur = null; toast('Выучено — повторю через 3 дня'); refill(p); drawCards(); };
   }
   const grpBar = (p) => '<div class="chips" id="gf" style="margin:0 -18px 12px">' + [['main', 'Основное'], ...E.GROUPS, ['all', 'Все']].map(([k, n]) => '<button data-g="' + k + '" class="' + (k === grpOf(p) ? 'on' : '') + '">' + esc(n) + '</button>').join('') + '</div>';
   // ---------- Закрепление: мини-задания ----------
