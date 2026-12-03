@@ -95,7 +95,12 @@
     requestAnimationFrame(() => t.classList.add('show'));
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 350); }, 2300);
   }
+  // Колбэк «человек сам закрыл окно» (Не сейчас / тап мимо / свайп вниз). При открытии другого окна сбрасывается.
+  let sheetOnClose = null;
+  const onSheetClose = (fn) => { sheetOnClose = fn; };
   function closeSheet(instant) {
+    const f = sheetOnClose; sheetOnClose = null;
+    if (!instant && f) setTimeout(f, 400);
     const r = $('#sheets'); r.classList.remove('open'); document.body.classList.remove('lock');
     const sh = r.querySelector('.sheet'); if (sh) sh.style.transform = '';
     if (instant) r.innerHTML = ''; else setTimeout(() => { if (!r.classList.contains('open')) r.innerHTML = ''; }, 360);
@@ -116,7 +121,7 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
   // Платные функции (в проде выключены до решения владельца). Отсюда paid.js получает доступ к профилю: цель, дата экзамена, журнал ошибок, карточки, сохранённые разборы.
-  if (window.Paid) Paid.init({ openSheet, closeSheet, toast, esc, userId: () => user && user.id,
+  if (window.Paid) Paid.init({ openSheet, closeSheet, onSheetClose, toast, esc, userId: () => user && user.id,
     target: () => { const q = P(); return q && q.target ? q.target.overall : 7; },
     testDays: () => { const q = P(); return q && q.test_date ? E.daysBetween(today(), q.test_date) : null; },
     archiveOwner: () => JSON.stringify([user && user.id, DB.active]),
@@ -259,10 +264,14 @@
     const fin = () => {
       const r = E.placementScore(ans); r.date = today(); r.n = ans.length; r.ok = ans.filter((a) => a.ok).length;
       const tn = { tenses: 'времена', prepositions: 'предлоги', articles: 'артикли', conditionals: 'условные', agreement: 'согласование', modals: 'модальные', passive: 'пассив', collocations: 'коллокации', relative: 'относительные', inversion: 'инверсия', subjunctive: 'сослагательное', linking: 'связки', vocab: 'словарь' };
-      paint(head('Твой уровень', 'Входной тест пройден') + '<div class="card stack" style="text-align:center"><div style="font-size:44px;font-weight:700">' + r.cefr + '</div><div class="mut">примерно IELTS ' + r.band + ' · верно ' + r.ok + ' из ' + r.n + '</div></div>' +
+      const pp = P(); const goal = pp && pp.target ? Number(pp.target.overall) : NaN;
+      const gap = goal > r.band ? Math.round((goal - r.band) * 2) / 2 : 0;
+      const trial = !!(window.Paid && Paid.canTrial && Paid.canTrial());
+      paint(head('Твой уровень', 'Входной тест пройден') + '<div class="card stack" style="text-align:center"><div style="font-size:44px;font-weight:700">' + r.cefr + '</div><div class="mut">примерно IELTS ' + r.band + ' · верно ' + r.ok + ' из ' + r.n + '</div>' + (gap ? '<div class="mut">До цели ' + goal + ' не хватает ' + gap.toFixed(1) + '</div>' : '') + '</div>' +
         '<div class="card stack" style="margin-top:12px">' + ['A2', 'B1', 'B2', 'C1'].map((l) => '<div class="sum"><span>' + l + '</span><span>' + r.byLv[l].ok + ' / ' + r.byLv[l].n + '</span></div>').join('') + '</div>' +
         (r.weak.length ? '<p class="mut" style="margin-top:12px">Слабые темы: ' + r.weak.map((t) => esc(tn[t] || t)).join(', ') + '. Они попадут в приоритет заданий.</p>' : '') +
-        '<p class="mut">Тест проверяет грамматику и слова. Аудирование и говорение уточнятся по ходу занятий и пробных тестов.</p><div style="margin-top:16px"><button class="btn p" id="pok">Дальше</button></div>');
+        '<p class="mut">Тест проверяет грамматику и слова. Аудирование и говорение уточнятся по ходу занятий и пробных тестов.</p><div style="margin-top:16px">' + (trial ? '<button class="btn" id="ptrial" style="margin-bottom:8px">✦ 7 дней Premium бесплатно</button>' : '') + '<button class="btn p" id="pok">Дальше</button></div>');
+      if (trial) $('#ptrial').onclick = () => Paid.openTrial('placement');
       $('#pok').onclick = () => onDone(r);
     };
     intro();
@@ -329,6 +338,12 @@
     if (s <= 0) { timer.end = 0; toast('Время вышло'); try { navigator.vibrate && navigator.vibrate(300); } catch (e) { /* ignore */ } if (el && el.dataset.owner === timer.owner) el.textContent = timer.idle || '25 мин'; }
   }, 500);
 
+  function progressCard(p) {
+    const rows = E.progressRows(p, p.module);
+    if (!rows.length) return '';
+    return '<div class="card stack" style="margin-bottom:12px"><b>Твой прогресс</b>' + rows.map((r) => '<div class="sum"><span>' + r.sec + '</span><span>' + (r.from === r.to ? r.to.toFixed(1) : r.from.toFixed(1) + ' → ' + r.to.toFixed(1)) + (r.up ? ' <span style="color:var(--ok)">↑</span>' : '') + '</span></div>').join('') +
+'</div>';
+  }
   function viewToday() {
     const p = P(); const date = viewDate || today(); const isToday = date === today();
     const d = dayFor(date); const done = (p.done[date] = p.done[date] || {});
@@ -340,6 +355,7 @@
     h += '<div class="sum"><span id="sdn">' + s0.dn + ' из ' + d.total + ' мин</span><span id="spc">' + s0.pct + '%</span></div><div class="bar" style="margin-bottom:16px"><i id="sbar" style="width:' + s0.pct + '%"></i></div>' + (window.Paid ? Paid.banner('today') : '');
     const fdue = isToday ? E.errDue(p.errors, today()).length : 0;
     if (isToday) h += studyRow();
+    if (isToday) h += progressCard(p);
     h += '<div class="list">' + d.tasks.map((t) => {
       const more = (t.desc ? '<p>' + esc(t.desc) + '</p>' : '') + (t.resource ? '<div>' + resLine(t.resource) + '</div>' : '');
       return '<div class="task' + (done[t.id] ? ' done' : '') + '" data-id="' + esc(t.id) + '"><button class="cb" aria-label="Готово" aria-pressed="' + !!done[t.id] + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>' +

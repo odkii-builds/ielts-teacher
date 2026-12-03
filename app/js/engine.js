@@ -702,6 +702,21 @@
     return 3.5;
   }
 
-  const api = { touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  // Прогресс по секциям: первый результат → лучший из трёх последних. Баллы не меняем.
+  function progressRows(p, module) {
+    const rk = module === 'general' ? 'reading_general' : 'reading_academic';
+    const sec = (name, list, bandOf) => {
+      const b = (list || []).map(bandOf).filter((x) => typeof x === 'number');
+      if (!b.length) return null;
+      const to = Math.max.apply(null, b.slice(-3));
+      return { sec: name, from: b[0], to, up: to > b[0] };
+    };
+    return [
+      sec('Reading', p && p.reads, (r) => typeof r.band === 'number' ? r.band : (r.total ? rawToBand(rk, Math.round(r.raw / r.total * 40)) : null)),
+      sec('Writing', p && p.reviews, (r) => { const b = Number(r && r.band); return b > 0 && b <= 9 ? b : null; }),
+      sec('Listening', p && p.listens, (r) => typeof r.band === 'number' ? r.band : (r.band === null || r.total !== 40 ? null : rawToBand('listening', r.raw))),
+    ].filter(Boolean);
+  }
+  const api = { progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

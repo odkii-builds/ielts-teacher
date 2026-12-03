@@ -23,10 +23,13 @@ window.Cloud = (function () {
   // Метка источника из ссылки (?src=ig_teacher): запоминаем первую на 30 дней, отправляем при регистрации
   try { const m = /[?&](?:src|utm_source)=([a-z0-9_]{1,24})/i.exec(location.search); const old = JSON.parse(localStorage.getItem('ielts_src') || 'null');
     if (m && !(old && old.t > Date.now() - 30 * 864e5)) localStorage.setItem('ielts_src', JSON.stringify({ s: m[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
+  // Приглашение друга (?ref=код): тоже 30 дней, отправляем при регистрации
+  try { const r = /[?&]ref=([a-z0-9]{8})(?:&|$)/i.exec(location.search); if (r) localStorage.setItem('ielts_ref', JSON.stringify({ s: r[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
+  const refTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_ref') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
   const srcTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_src') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
   async function auth(a, email, password, code) {
     try {
-      const j = await call(a, a === 'signup' ? { email, password, code, src: srcTag() } : { email, password, code });
+      const j = await call(a, a === 'signup' ? { email, password, code, src: srcTag(), ref: refTag() } : { email, password, code });
       try { localStorage.setItem(TK, j.token); } catch (e) { /* ignore */ }
       const session = { user: j.user, access_token: j.token };
       subs.forEach((f) => f('SIGNED_IN', session));
@@ -59,6 +62,8 @@ window.Cloud = (function () {
     async myOrders() { return call('my_orders', { token: tok() }); },
     async ev(k) { return call('ev', { token: tok(), k }); },
     async trial(dev) { return call('trial_start', { token: tok(), dev }); },
+    async refInfo() { return call('ref_info', { token: tok() }); },
+    async tgLink() { return call('tg_link', { token: tok() }); },
     // Лист ожидания клуба: join=true встаёт в очередь (повтор безопасен), join=false только статус.
     // tg: ник Telegram «@ник» (при join обязателен; уже записанным его можно добавить или поменять)
     async clubWait(join, tg) { return call('club_wait', { token: tok(), join: !!join, tg: tg || undefined }); },

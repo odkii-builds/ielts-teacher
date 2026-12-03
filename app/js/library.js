@@ -327,7 +327,19 @@ window.Library = (function () {
     }
     C.toast('Тест откроется в следующем обновлении');
   }
+  // Сколько доступных (не закрытых) тестов раздела человек ещё не прошёл. null — неизвестно (нет каталога в памяти)
+  function leftFree(sec) {
+    try {
+      if (!C) C = window.Ctx;
+      let d = null;
+      if (real()) { const c = JSON.parse(localStorage.getItem('ielts_cat_' + sec) || 'null'); d = c && c.d; } else d = demoCatalog(sec);
+      if (!d || !Array.isArray(d.items)) return null;
+      const P = C.P(), done = (id) => (sec === 'L' ? (P.listens || []).some((r) => r.id === id + '/all') : (P.reads || []).some((r) => r.id === id));
+      return d.items.filter((x) => x.access !== 'locked' && !done(x.id)).length;
+    } catch (e) { return null; }
+  }
   return {
+    leftFree,
     view: (sec) => (sec === 'W' ? location.replace('#writing') : load(sec)),
     fillW: (el, task) => fillW(el, task),
     resetW: () => { WCAT = null; dropCache(); },
