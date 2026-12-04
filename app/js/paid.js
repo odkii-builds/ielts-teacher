@@ -584,10 +584,36 @@ window.Paid = (function () {
   // ---------- Пригласи друга: +7 дней Premium обоим после его первой оплаты ----------
   const refBtn = (id) => '<p class="pd-links pd-two"><button class="pd-link" id="' + id + '">🎁 +7 дней за друга</button><span>·</span><button class="pd-link" id="' + id + 'tg">🔔 Напоминания</button></p>';
   // Привязка Telegram: одноразовая ссылка t.me/<бот>?start=L…, бот присылает 1 напоминание в день, если не занимался
-  // Пока выключено: только считаем интерес (событие tg_link), бота не открываем
-  function tgOpen() {
+  function tgDeep(url) {
+    const match = typeof url === 'string' && /^https:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{0,31})\?start=([A-Za-z0-9_-]{1,64})$/.exec(url);
+    return match ? 'tg://resolve?domain=' + match[1] + '&start=' + match[2] : null;
+  }
+  async function tgOpen() {
     ev('tg_link');
-    H.toast('Напоминания в Telegram скоро добавим — учли, что тебе нужно');
+    const demo = !real();
+    const unavailable = 'Напоминания в Telegram скоро появятся';
+    let r;
+    if (!demo) {
+      try { r = await Cloud.tgLink(); }
+      catch (e) { H.toast(e.message || unavailable); return; }
+    }
+    const deep = tgDeep(r && r.url);
+    const linked = r && r.linked;
+    if (!demo && !linked && !deep) { H.toast(unavailable); return; }
+    H.openSheet('<div class="pd-tr"><h2>Напоминания в Telegram</h2><p class="mut">Раз в день, если не занимался</p>' +
+      (linked ? '<p>Напоминания уже включены ✓</p>' :
+        '<div class="stack"><button class="btn pd-shine" id="tgapp">Открыть Telegram</button><button class="btn" id="tgweb">Открыть в браузере</button></div>') + '</div>', () => {
+      if (linked) return;
+      const demoToast = () => H.toast('Демо: привязка Telegram доступна в аккаунте');
+      document.getElementById('tgapp').onclick = () => {
+        ev('tg_open_app');
+        if (demo) demoToast(); else location.href = deep;
+      };
+      document.getElementById('tgweb').onclick = () => {
+        ev('tg_open_web');
+        if (demo) demoToast(); else window.open(r.url, '_blank', 'noopener');
+      };
+    });
   }
 
   const bindRef = (id) => { const b = document.getElementById(id); if (b) b.onclick = () => { ev('ref_open'); refSheet(); }; const t = document.getElementById(id + 'tg'); if (t) t.onclick = tgOpen; };
