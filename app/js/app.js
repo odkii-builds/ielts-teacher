@@ -465,7 +465,7 @@
         const seen = new Set(a[f].map((x) => JSON.stringify(x)));
         b[f].forEach((x) => { const key = JSON.stringify(x); if (!seen.has(key)) { seen.add(key); a[f].push(x); added = true; } });
       });
-      if (b.drafts) { a.drafts = a.drafts || {}; Object.keys(b.drafts).forEach((id) => { if (!a.drafts[id] && b.drafts[id]) { a.drafts[id] = b.drafts[id]; added = true; } }); }
+      if (b.drafts) { a.drafts = a.drafts || {}; a.dts = a.dts || {}; const bt = b.dts || {}; Object.keys(b.drafts).forEach((id) => { if (b.drafts[id] && (!a.drafts[id] || (bt[id] || 0) > (a.dts[id] || 0))) { a.drafts[id] = b.drafts[id]; if (bt[id]) a.dts[id] = bt[id]; added = true; } }); }
     });
     return added;
   }
@@ -1091,7 +1091,8 @@
     const pl = $('#wplan'); if (pl) pl.querySelector('.tbody').onclick = () => pl.classList.toggle('open');
     const wm = $('#wmodel'); if (wm) wm.querySelector('.tbody').onclick = () => wm.classList.toggle('open');
     const cnt = () => { const a = E.analyseText($('#wt').value, id === 'free' ? segVal('fk') : kind); $('#wc').textContent = a.words + ' слов · цель ' + a.minWords + '+'; $('#wc').style.color = a.words && a.short ? 'var(--warn)' : ''; $('#wp').textContent = a.paras + ' абз.'; };
-    let dt = null; $('#wt').oninput = () => { cnt(); clearTimeout(dt); const dv = $('#wt').value; dt = setTimeout(() => { p.drafts[id] = dv; (p.dts = p.dts || {})[id] = Date.now(); save(); }, 800); };
+    const bk = 'ielts_wd_' + (user ? user.id : 'anon') + '_' + id; try { const b0 = JSON.parse(localStorage.getItem(bk) || 'null'); if (b0 && b0.t && b0.ts > ((p.dts || {})[id] || 0) && b0.t !== $('#wt').value) $('#wt').value = b0.t; } catch (e) { /* ignore */ }
+    let dt = null; $('#wt').oninput = () => { cnt(); clearTimeout(dt); const dv = $('#wt').value; try { localStorage.setItem(bk, JSON.stringify({ t: dv, ts: Date.now() })); } catch (e) { /* ignore */ } dt = setTimeout(() => { p.drafts[id] = dv; (p.dts = p.dts || {})[id] = Date.now(); save(); }, 800); };
     cnt();
     $('#wchk').onclick = () => {
       const text = $('#wt').value; if (!text.trim()) { toast('Сначала напиши текст'); return; }
