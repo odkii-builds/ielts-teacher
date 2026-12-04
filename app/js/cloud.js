@@ -6,6 +6,22 @@ window.Cloud = (function () {
   const TK = 'ielts_tok';
   const subs = [];
   let lastSent = '';
+  const shouldSendEvent = flag => flag !== '1';
+  let pageEventFlag;
+  function setEventFlag(flag) {
+    try {
+      if (flag === '1') localStorage.setItem('ev_off', flag);
+      else localStorage.removeItem('ev_off');
+      pageEventFlag = undefined;
+    } catch (e) { pageEventFlag = flag; }
+  }
+  function eventFlag() {
+    if (pageEventFlag !== undefined) return pageEventFlag;
+    try { return localStorage.getItem('ev_off'); } catch (e) { return null; }
+  }
+  const query = new URLSearchParams(location.search);
+  const nostats = query.get('nostats');
+  if (nostats === '1' || nostats === '0') setEventFlag(nostats);
   const tok = () => { try { return localStorage.getItem(TK); } catch (e) { return null; } };
   function who(t) {
     try { const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p.exp > Date.now() ? { id: p.sub, email: p.em } : null; } catch (e) { return null; }
@@ -17,12 +33,57 @@ window.Cloud = (function () {
     let j = {}; try { j = await r.json(); } catch (e) { /* ignore */ }
     if (r.status === 401 && body && body.token) { out(); }
     if (!r.ok || !j.ok) throw new Error(j.error || 'Ошибка ' + r.status);
+    if (j.ent && j.ent.nostats === true) setEventFlag('1');
     return j;
   }
   function out() { try { localStorage.removeItem(TK); } catch (e) { /* ignore */ } subs.forEach((f) => f('SIGNED_OUT', null)); }
+  const source = (query.get('src') || query.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
+  const destinations = ['today','placement','listening','reading','writing','cards','premium','trial'];
+  let link = { pending: [], sent: [], signup: '', go: '' };
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('ielts_link') || 'null');
+    if (saved && Array.isArray(saved.pending) && Array.isArray(saved.sent)) link = saved;
+  } catch (e) { /* Хранилище недоступно: используем состояние страницы. */ }
+  function saveLink() {
+    try { sessionStorage.setItem('ielts_link', JSON.stringify(link)); } catch (e) { /* Состояние остаётся в памяти. */ }
+  }
+  if (source && !link.sent.includes(source)) {
+    link.pending = link.pending.filter(tag => tag !== source).concat(source);
+  }
+  if (query.has('go')) link.go = destinations.includes(query.get('go')) ? query.get('go') : '';
+  saveLink();
+  function takeDestination() {
+    const go = link.go;
+    if (!go) return '';
+    link.go = '';
+    saveLink();
+    if (query.has('go') && typeof history !== 'undefined') {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete('go');
+        history.replaceState(history.state, '', url.href);
+      } catch (e) { /* Переход доступен и без History API. */ }
+    }
+    return destinations.includes(go) ? go : '';
+  }
+  let sending = false;
+  async function sendVisits() {
+    if (sending || !tok()) return;
+    sending = true;
+    try {
+      while (link.pending.length && tok()) {
+        const tag = link.pending[0];
+        if (shouldSendEvent(eventFlag())) await call('ev', {token: tok(), k: 'visit_' + tag, signup: tag === link.signup});
+        link.pending.shift();
+        link.sent.push(tag);
+        if (tag === link.signup) link.signup = '';
+        saveLink();
+      }
+    } finally { sending = false; }
+  }
   // Метка источника из ссылки (?src=ig_teacher): запоминаем первую на 30 дней, отправляем при регистрации
-  try { const m = /[?&](?:src|utm_source)=([a-z0-9_]{1,24})/i.exec(location.search); const old = JSON.parse(localStorage.getItem('ielts_src') || 'null');
-    if (m && !(old && old.t > Date.now() - 30 * 864e5)) localStorage.setItem('ielts_src', JSON.stringify({ s: m[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
+  try { const old = JSON.parse(localStorage.getItem('ielts_src') || 'null');
+    if (source && !(old && old.t > Date.now() - 30 * 864e5)) localStorage.setItem('ielts_src', JSON.stringify({ s: source, t: Date.now() })); } catch (e) { /* ignore */ }
   // Приглашение друга (?ref=код): тоже 30 дней, отправляем при регистрации
   try { const r = /[?&]ref=([a-z0-9]{8})(?:&|$)/i.exec(location.search); if (r) localStorage.setItem('ielts_ref', JSON.stringify({ s: r[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
   const refTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_ref') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
@@ -32,6 +93,7 @@ window.Cloud = (function () {
       const j = await call(a, a === 'signup' ? { email, password, code, src: srcTag(), ref: refTag() } : { email, password, code });
       try { localStorage.setItem(TK, j.token); } catch (e) { /* ignore */ }
       const session = { user: j.user, access_token: j.token };
+      if (a === 'signup' && j.created === true) { link.signup = link.pending[link.pending.length - 1] || ''; saveLink(); }
       subs.forEach((f) => f('SIGNED_IN', session));
       return { data: { session }, error: null };
     } catch (e) { return { data: { session: null }, error: e }; }
@@ -60,7 +122,12 @@ window.Cloud = (function () {
     async promoCheck(code, sku) { return call('promo_check', { token: tok(), code, sku }); },
     async checkout(sku, promo) { return call('checkout', { token: tok(), sku, promo: promo || undefined }); },
     async myOrders() { return call('my_orders', { token: tok() }); },
-    async ev(k) { return call('ev', { token: tok(), k }); },
+    shouldSendEvent,
+    sendVisits, takeDestination,
+    async ev(k) {
+      if (!shouldSendEvent(eventFlag())) return { ok: true, skipped: true };
+      return call('ev', { token: tok(), k });
+    },
     async trial(dev) { return call('trial_start', { token: tok(), dev }); },
     async refInfo() { return call('ref_info', { token: tok() }); },
     async tgLink() { return call('tg_link', { token: tok() }); },
@@ -80,3 +147,7 @@ window.Cloud = (function () {
     },
   };
 })();
+const comebackSource = new URLSearchParams(location.search).get('src');
+if (/^mail_back_[abc]$/.test(comebackSource)) {
+  window.Cloud.ev(comebackSource).catch(() => console.warn('Не удалось учесть переход из письма'));
+}

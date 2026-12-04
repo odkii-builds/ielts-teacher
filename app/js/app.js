@@ -1538,6 +1538,11 @@
     closeSheet(true); stopSpeech();
     const parts = (location.hash || '#today').slice(1).split('/'); const tab = parts[0];
     if (!DB.active || !P()) { $('#tabs').hidden = true; return viewOnboarding(); }
+    const destination = user.id !== 'demo-preview' && Cloud.takeDestination();
+    if (destination && location.hash !== '#' + destination) {
+      location.hash = '#' + destination;
+      return;
+    }
     renderTabs(tab);
     (Object.assign({ today: viewToday, plan: viewPlan, cards: viewCards, errors: viewErrors, fix: viewFix, vw: viewVw, t2: viewT2, writing: viewWriting, write: viewWrite, reading: (Paid.enabled && window.Library ? () => Library.view('R') : viewReading), lib: (sec) => (window.Library && /^[LRW]$/.test(sec || '') ? Library.view(sec) : viewToday()), read: viewRead, listening: (Paid.enabled && window.Library ? () => Library.view('L') : viewListening), listen: viewListen, dictation: viewDictation, progress: viewProgress, res: viewRes, set: viewSet }, window.Next && Next.views)[tab] || viewToday)(parts[1], parts[2]);
     if (animate === false) $('#view').classList.remove('enter');
@@ -1564,6 +1569,7 @@
     writeLocal(upload || offline); syncState = upload ? 'pending' : 'ok';
     if (upload) push();
     if (offline) toast('Нет связи — работаю с кэшем');
+    if (u.id !== 'demo-preview') Cloud.sendVisits().catch(() => console.warn('Не удалось учесть переход по ссылке'));
     route();
     if (window.Paid) Paid.resume(); // возврат с оплаты
   }

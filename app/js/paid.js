@@ -915,7 +915,18 @@ window.Paid = (function () {
       if (m) { PAYRET = m[1] === 'ok' || m[1] === 'paid' ? 'paid' : 'payfail'; try { history.replaceState(null, '', location.pathname + '#today'); } catch (e) { location.hash = '#today'; } }
       document.head.appendChild(css);
       // Ссылка из писем …/#premium: открыть окно Premium поверх «Сегодня»
-      const goPrem = () => { if (location.hash !== '#premium') return; try { history.replaceState(null, '', location.pathname + '#today'); } catch (e) { location.hash = '#today'; } setTimeout(() => premium(''), 900); };
+      const goPrem = () => {
+        const trial = location.hash === '#trial';
+        if (!trial && location.hash !== '#premium') return;
+        try { history.replaceState(null, '', location.pathname + '#today'); } catch (e) { location.hash = '#today'; }
+        setTimeout(async () => {
+          if (trial) {
+            await fresh(true);
+            if (trialOk()) return window.Paid.openTrial('other');
+          }
+          return premium('');
+        }, 900);
+      };
       goPrem(); window.addEventListener('hashchange', goPrem);
       if (!m) { setTimeout(onBack, 2500); setTimeout(onBack, 8000); setTimeout(() => loadOffer(true), 1500); } // вдруг оплата прошла, а вернулись мимо страницы «оплата прошла»
       if (PREVIEW) { const b = document.createElement('button'); b.className = 'pd-demo'; b.id = 'pddemo'; b.onclick = demoPanel; document.body.appendChild(b); chip(); setTimeout(chip, 1500); setTimeout(chip, 5000); }
