@@ -381,6 +381,30 @@
     if (targets.includes(a)) return 'ok';
     return targets.some((t) => t.length >= 5 && lev(a, t) <= 1) ? 'near' : 'bad';
   }
+  function recallPrompt(translation) {
+    return translation.replace(/\s*\([^()]*\p{Script=Latin}[^()]*\)/gu, '').trim();
+  }
+  function checkRecall(input, card) {
+    const variants = String(card.t || '').split(/[,/;]/);
+    const verb = card.pos === 'v' || card.pos === 'phv' || (!card.pos && variants.some(v => /^\s*to\s+/i.test(v)));
+    const normalize = value => {
+      const phrase = value.trim().toLowerCase().replace(/\s+/g, ' ');
+      return (verb ? phrase.replace(/^to /, '') : phrase).replace(/^(?:a|an|the) /, '');
+    };
+    const answer = normalize(String(input || ''));
+    if (!answer) return 'bad';
+    const targets = variants.map(normalize).filter(Boolean);
+    if (targets.includes(answer)) return 'ok';
+    const words = answer.split(' ');
+    const near = targets.some(target => {
+      const expected = target.split(' ');
+      if (expected.length !== words.length) return false;
+      const i = expected.findIndex((word, index) => word !== words[index]);
+      if (i < 0 || !/^[a-z]{5,}$/.test(expected[i]) || Math.abs(words[i].length - expected[i].length) > 1) return false;
+      return expected.slice(i + 1).every((word, j) => word === words[i + 1 + j]) && lev(words[i], expected[i]) === 1;
+    });
+    return near ? 'near' : 'bad';
+  }
   /** Подсказка: первая буква каждого слова формы и длина. */
   const hintOf = (c) => clean(form(c)).split(' ').map((w) => w[0] + '_'.repeat(Math.max(0, w.length - 1))).join(' ');
   /** Разбить предложение примера на 4–8 блоков (фраза-цель остаётся одним блоком). null, если предложение слишком короткое/длинное. */
@@ -416,6 +440,8 @@
     // слова, уже прогнанные сегодня, уходят в конец: раунды не крутят одни и те же слова.
     const rr = new Map(); cards.forEach((c) => rr.set(c.id, rnd()));
     const ok = cards.filter(touched).sort((a, b) => ((a.ls === today ? 1 : 0) - (b.ls === today ? 1 : 0)) || String(a.ls || '').localeCompare(String(b.ls || '')) || (a.lv || 0) - (b.lv || 0) || rr.get(a.id) - rr.get(b.id));
+    const recallable = c => c.mastered && c.ru && c.ru.trim();
+    if (mode === 'recall') return shuffled(ok.filter(recallable).slice(0, Math.min(max ?? 10, 10)), rnd).map(c => ({ id: c.id, type: 'recall' }));
     const pick = ok.slice(0, max);
     if (mode === 'gap') return shuffled(pick, rnd).map((c) => ({ id: c.id, type: 'gap' }));
     if (mode === 'order') return shuffled(ok.filter((c) => orderChunks(c, rnd)).slice(0, 8), rnd).map((c) => ({ id: c.id, type: 'order' }));
@@ -430,6 +456,7 @@
     shuffled(pick, rnd).forEach((c, i) => q.push({ id: c.id, type: i % 2 ? 'ru2en' : 'en2ru' }));
     shuffled(pick, rnd).filter((c) => orderChunks(c, rnd)).slice(0, 5).forEach((c) => q.push({ id: c.id, type: 'order' }));
     shuffled(pick, rnd).forEach((c) => q.push({ id: c.id, type: 'type' }));
+    shuffled(pick.filter(recallable), rnd).forEach(c => q.push({ id: c.id, type: 'recall' }));
     return q;
   }
   /** Другие предложения колоды с этим словом — чтобы увидеть его в контексте. */
@@ -717,6 +744,6 @@
       sec('Listening', p && p.listens, (r) => typeof r.band === 'number' ? r.band : (r.band === null || r.total !== 40 ? null : rawToBand('listening', r.raw))),
     ].filter(Boolean);
   }
-  const api = { progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  const api = { progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

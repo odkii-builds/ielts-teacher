@@ -242,14 +242,14 @@
 
   // ---------- входной тест ----------
   let placeDone = null; // результат теста до создания профиля
-  function viewPlacement(onDone, onSkip) {
+  function viewPlacement(onDone) {
     $('#tabs').hidden = true;
     const items = E.placementItems(DECK); const ans = []; let i = 0;
     const intro = () => {
       paint(head('Входной тест', 'Определим твой уровень') + '<div class="card stack"><p>' + items.length + ' коротких вопросов: грамматика и слова (уровни A2 → C1, по официальным спискам Oxford). Идут от лёгких к сложным. Занимает около 5 минут.</p>' +
         '<p class="mut">По результату подберу уровень карточек, задания и слабые темы. Если не уверен — выбирай «не знаю», это честнее, чем угадывать.</p></div>' +
-        '<div style="margin-top:16px"><button class="btn p" id="pgo">Начать</button></div>' + (onSkip ? '<div style="text-align:center"><button class="link" id="pskip">Пропустить и указать уровень вручную</button></div>' : ''));
-      $('#pgo').onclick = step; if (onSkip) $('#pskip').onclick = onSkip;
+        '<div style="margin-top:16px"><button class="btn p" id="pgo">Начать</button></div>' + '');
+      $('#pgo').onclick = step;
     };
     const step = () => {
       if (i >= items.length) return fin();
@@ -638,7 +638,7 @@
   }
   const grpBar = (p) => '<div class="chips" id="gf" style="margin:0 -18px 12px">' + [['main', 'Основное'], ...E.GROUPS, ['all', 'Все']].map(([k, n]) => '<button data-g="' + k + '" class="' + (k === grpOf(p) ? 'on' : '') + '">' + esc(n) + '</button>').join('') + '</div>';
   // ---------- Закрепление: мини-задания ----------
-  const MODES = [['mix', '🎲', 'Вперемешку', 'Все типы заданий подряд'], ['order', '🧩', 'Собрать предложение', 'Расставь блоки в правильном порядке'], ['pair', '🔗', 'Сопоставить перевод', 'Слова и переводы парами'], ['gap', '✏️', 'Вставить в предложение', 'Пропущенное слово в примере']];
+  const MODES = [['mix', '🎲', 'Вперемешку', 'Все типы заданий подряд'], ['order', '🧩', 'Собрать предложение', 'Расставь блоки в правильном порядке'], ['pair', '🔗', 'Сопоставить перевод', 'Слова и переводы парами'], ['gap', '✏️', 'Вставить в предложение', 'Пропущенное слово в примере'], ['recall', '💬', 'Обратный перевод', 'С русского на английский']];
   function drawModes() {
     document.body.classList.remove('drilling');
     $('#cbody').innerHTML = '<div class="enter"><h2 style="margin:4px 0 12px;font-size:20px">Как закрепим слова?</h2><div class="stack">' + MODES.map(([k, ic, n, d]) => '<button class="card mode" data-m="' + k + '"><span class="mic">' + ic + '</span><span><b>' + n + '</b><span class="mut">' + d + '</span></span></button>').join('') + '</div></div>';
@@ -651,10 +651,13 @@
   function drawDrill() {
     const p = P(); const body = $('#cbody'); if (!cst.dr && !cst.dmode) return drawModes(); if (!cst.dr) startDrill(p); const d = cst.dr;
     document.body.classList.remove('drilling');
-    if (!d.q.length) { body.innerHTML = '<div class="card" style="text-align:center;padding:26px 16px"><div class="big">📚</div><div class="mut" style="margin:8px 0 16px">Пока нечего закреплять: сначала пройди несколько карточек на вкладке «Учить».</div><button class="btn p" id="gol">К карточкам</button></div>'; $('#gol').onclick = () => { cst.tab = 'learn'; viewCards(); }; return; }
+    if (!d.q.length) { body.innerHTML = '<div class="card" style="text-align:center;padding:26px 16px"><div class="big">📚</div><div class="mut" style="margin:8px 0 16px">' + (cst.dmode === 'recall' ? 'Пока нет выученных слов для обратного перевода.' : 'Пока нечего закреплять: сначала пройди несколько карточек на вкладке «Учить».') + '</div><button class="btn p" id="gol">К карточкам</button></div>'; $('#gol').onclick = () => { cst.tab = 'learn'; viewCards(); }; return; }
     const it = d.q[d.i];
     if (!it) {
-      if (!d.done) { d.done = true; const t0 = today(); d.ids.forEach((id) => { const c = p.cards.find((x) => x.id === id); if (!c) return; c.fs = c.fs || t0; c.ls = t0; c.lv = d.bad[id] ? Math.max(0, (c.lv || 0) - 1) : Math.min(5, (c.lv || 0) + 1); }); save(); }
+      if (!d.done) {
+        d.done = true;
+        if (d.q.some(item => item.type === 'recall')) window.Paid?.ev('drill_recall_done');
+        const t0 = today(); d.ids.forEach((id) => { const c = p.cards.find((x) => x.id === id); if (!c) return; c.fs = c.fs || t0; c.ls = t0; c.lv = d.bad[id] ? Math.max(0, (c.lv || 0) - 1) : Math.min(5, (c.lv || 0) + 1); }); save(); }
       const weak = d.ids.filter((id) => d.bad[id]).map((id) => p.cards.find((x) => x.id === id)).filter(Boolean);
       body.innerHTML = '<div class="card enter" style="text-align:center;padding:22px 16px"><div class="big">' + (weak.length ? '👍' : '🎉') + '</div><div style="font-weight:600;margin:6px 0">Верно с первого раза: ' + (d.ids.length - weak.length) + ' из ' + d.ids.length + '</div>' +
         (weak.length ? '<div class="mut" style="margin:6px 0 4px">Эти слова ещё стоит повторить:</div><div class="stack" style="text-align:left">' + weak.map((c) => '<div class="card" style="padding:10px 12px"><b>' + esc(c.t) + '</b> — ' + esc(c.ru) + '</div>').join('') + '</div>' : '<div class="mut">Уровень слов повышен.</div>') +
@@ -707,6 +710,27 @@
       const rs = $('#dr_rs'); if (rs) rs.onclick = () => { it.pl = []; drawDrill(); };
       const ok = $('#dr_ok'); if (ok) ok.onclick = () => { it.res = it.pl.map((i) => o.blocks[i]).join(' ') === o.answer.join(' ') ? 'ok' : 'bad'; if (it.res === 'bad') { d.bad[c.id] = true; if (!it.retry) d.q.push({ id: c.id, type: 'order', retry: true }); } drawDrill(); };
       const nx = $('#dr_next'); if (nx) nx.onclick = () => { c.rv = (c.rv || 0) + 1; d.i += 1; drawDrill(); };
+      return;
+    }
+    if (it.type === 'recall') {
+      const feedback = it.res === 'near' ? 'Почти! Правильно' : it.res === 'ok' ? 'Верно' : 'Правильный ответ';
+      body.innerHTML = '<div class="drill' + ent + '">' + dtop + dh('Обратный перевод') +
+        '<div class="flash"><div class="term">' + esc(it.res ? c.ru : E.recallPrompt(c.ru)) + '</div></div>' +
+        (it.res ? '<div class="flash back"><div><b>' + feedback + ': ' + esc(c.t) + '</b><div class="exm">' + hl(E.exOf(c)) + '</div></div></div><button class="btn p" id="dr_next">Дальше</button>' :
+          '<form class="stack" id="dr_recall" style="margin-top:12px"><input id="dr_in" aria-label="Перевод на английский" placeholder="По-английски" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"><button class="btn p">Проверить</button><button type="button" class="link" id="dr_forget">Не помню</button></form>') + '</div>';
+      bindX();
+      if (it.res) {
+        $('#dr_next').onclick = () => { c.rv = (c.rv || 0) + 1; d.i += 1; drawDrill(); };
+      } else {
+        const finish = result => { it.res = result; if (result === 'bad') d.bad[c.id] = true; drawDrill(); };
+        $('#dr_recall').onsubmit = event => {
+          event.preventDefault();
+          const answer = $('#dr_in').value.trim();
+          if (!answer) { $('#dr_in').focus(); return; }
+          finish(E.checkRecall(answer, c));
+        };
+        $('#dr_forget').onclick = () => finish('bad');
+      }
       return;
     }
     if (!it.m) { if (it.type === 'gap') it.m = E.mcq(c, p.cards); else if (it.type === 'ru2en') it.m = E.choices(c, p.cards, 't'); else if (it.type === 'en2ru') it.m = E.choices(c, p.cards, 'ru'); }
