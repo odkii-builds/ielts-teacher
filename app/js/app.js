@@ -713,20 +713,39 @@
       return;
     }
     if (it.type === 'recall') {
-      const feedback = it.res === 'near' ? 'Почти! Правильно' : it.res === 'ok' ? 'Верно' : 'Правильный ответ';
+      const feedback = { ok: '✓ Верно', near: 'Почти', bad: '✕ Неверно' };
+      const color = it.h ? 'var(--warn)' : { ok: 'var(--ok)', near: 'var(--warn)', bad: '#dc2626' }[it.res];
       body.innerHTML = '<div class="drill' + ent + '">' + dtop + dh('Обратный перевод') +
         '<div class="flash"><div class="term">' + esc(it.res ? c.ru : E.recallPrompt(c.ru)) + '</div></div>' +
-        (it.res ? '<div class="flash back"><div><b>' + feedback + ': ' + esc(c.t) + '</b><div class="exm">' + hl(E.exOf(c)) + '</div></div></div><button class="btn p" id="dr_next">Дальше</button>' :
-          '<form class="stack" id="dr_recall" style="margin-top:12px"><input id="dr_in" aria-label="Перевод на английский" placeholder="По-английски" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"><button class="btn p">Проверить</button><button type="button" class="link" id="dr_forget">Не помню</button></form>') + '</div>';
+        '<form class="stack" id="dr_recall" style="margin-top:12px"><input id="dr_in" aria-label="Перевод на английский" placeholder="По-английски" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"' +
+        (it.res ? ' readonly style="border:2px solid ' + color + '"' : '') + '>' +
+        (it.res ? '</form><div class="flash back enter" role="status"><div><strong style="font-size:22px">' + feedback[it.res] + '</strong>' +
+          (it.h ? '<div class="mut">С подсказкой · на повторение</div>' : '') + '<div><b>' + esc(c.t) + '</b></div><div class="exm">' + hl(E.exOf(c)) + '</div></div></div><button class="btn p" id="dr_next">Дальше</button>' :
+          '<div id="dr_clue" aria-live="polite" style="white-space:pre-wrap">' + esc(E.recallHint(c, it.h)) + '</div><button class="btn p">Проверить</button>' +
+          '<div style="display:flex;justify-content:space-evenly"><button type="button" class="link" id="dr_hint"' + (it.h >= 2 ? ' disabled' : '') + '>Подсказка</button><button type="button" class="link" id="dr_forget">Не помню</button></div></form>') + '</div>';
       bindX();
+      const input = $('#dr_in');
       if (it.res) {
+        input.value = it.answer;
+        $('#dr_recall').onsubmit = event => event.preventDefault();
         $('#dr_next').onclick = () => { c.rv = (c.rv || 0) + 1; d.i += 1; drawDrill(); };
       } else {
-        const finish = result => { it.res = result; if (result === 'bad') d.bad[c.id] = true; drawDrill(); };
+        const hintButton = $('#dr_hint');
+        hintButton.onclick = () => {
+          it.h = (it.h || 0) + 1;
+          $('#dr_clue').textContent = E.recallHint(c, it.h);
+          hintButton.disabled = it.h >= 2;
+        };
+        const finish = result => {
+          it.answer = input.value;
+          it.res = result;
+          if (it.h || result === 'bad') d.bad[c.id] = true;
+          drawDrill();
+        };
         $('#dr_recall').onsubmit = event => {
           event.preventDefault();
-          const answer = $('#dr_in').value.trim();
-          if (!answer) { $('#dr_in').focus(); return; }
+          const answer = input.value.trim();
+          if (!answer) { input.focus(); return; }
           finish(E.checkRecall(answer, c));
         };
         $('#dr_forget').onclick = () => finish('bad');

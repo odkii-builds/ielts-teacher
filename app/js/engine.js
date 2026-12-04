@@ -384,6 +384,16 @@
   function recallPrompt(translation) {
     return translation.replace(/\s*\([^()]*\p{Script=Latin}[^()]*\)/gu, '').trim();
   }
+  function recallHint(card, level) {
+    if (!level) return '';
+    const target = String(card.t || '').split(/[,/;]/).map(v => v.trim()).find(Boolean) || '';
+    const letters = target.match(/\p{L}/gu) || [];
+    const visible = level === 1 ? 1 : Math.ceil(letters.length / 2);
+    let index = 0;
+    return Array.from(target.replace(/\s+/g, ' '), ch =>
+      /\p{L}/u.test(ch) && ++index > visible ? '_' : ch
+    ).join(' ');
+  }
   function checkRecall(input, card) {
     const variants = String(card.t || '').split(/[,/;]/);
     const verb = card.pos === 'v' || card.pos === 'phv' || (!card.pos && variants.some(v => /^\s*to\s+/i.test(v)));
@@ -744,6 +754,6 @@
       sec('Listening', p && p.listens, (r) => typeof r.band === 'number' ? r.band : (r.band === null || r.total !== 40 ? null : rawToBand('listening', r.raw))),
     ].filter(Boolean);
   }
-  const api = { progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  const api = { progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
