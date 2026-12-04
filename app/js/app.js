@@ -1544,6 +1544,17 @@
       return;
     }
     renderTabs(tab);
+    if (tab === 'placement') {
+      const profile = P();
+      return viewPlacement(result => {
+        profile.placement = result;
+        profile.skills = E.placementSkills(result.band);
+        syncDeck(profile);
+        sess = null;
+        save();
+        location.hash = '#today';
+      }, () => { location.hash = '#today'; });
+    }
     (Object.assign({ today: viewToday, plan: viewPlan, cards: viewCards, errors: viewErrors, fix: viewFix, vw: viewVw, t2: viewT2, writing: viewWriting, write: viewWrite, reading: (Paid.enabled && window.Library ? () => Library.view('R') : viewReading), lib: (sec) => (window.Library && /^[LRW]$/.test(sec || '') ? Library.view(sec) : viewToday()), read: viewRead, listening: (Paid.enabled && window.Library ? () => Library.view('L') : viewListening), listen: viewListen, dictation: viewDictation, progress: viewProgress, res: viewRes, set: viewSet }, window.Next && Next.views)[tab] || viewToday)(parts[1], parts[2]);
     if (animate === false) $('#view').classList.remove('enter');
     window.scrollTo(0, 0);
