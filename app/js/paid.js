@@ -584,12 +584,12 @@ window.Paid = (function () {
   // ---------- Пригласи друга: +7 дней Premium обоим после его первой оплаты ----------
   const refBtn = (id) => '<p class="pd-links pd-two"><button class="pd-link" id="' + id + '">🎁 +7 дней за друга</button><span>·</span><button class="pd-link" id="' + id + 'tg">🔔 Напоминания</button></p>';
   // Привязка Telegram: одноразовая ссылка t.me/<бот>?start=L…, бот присылает 1 напоминание в день, если не занимался
-  async function tgOpen() {
+  // Пока выключено: только считаем интерес (событие tg_link), бота не открываем
+  function tgOpen() {
     ev('tg_link');
-    if (!real()) { H.toast('В демо: откроется бот в Telegram'); return; }
-    try { const r = await Cloud.tgLink(); window.open(r.url, '_blank'); if (r.linked) H.toast('Напоминания уже включены'); }
-    catch (e) { H.toast(String(e.message || e)); }
+    H.toast('Напоминания в Telegram скоро добавим — учли, что тебе нужно');
   }
+
   const bindRef = (id) => { const b = document.getElementById(id); if (b) b.onclick = () => { ev('ref_open'); refSheet(); }; const t = document.getElementById(id + 'tg'); if (t) t.onclick = tgOpen; };
   async function refSheet() {
     let r = { link: 'https://ielts.odkii-builds.ru/?ref=demo0000', invited: 0, rewarded: 0 };
