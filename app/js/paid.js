@@ -588,6 +588,22 @@ window.Paid = (function () {
     const match = typeof url === 'string' && /^https:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{0,31})\?start=([A-Za-z0-9_-]{1,64})$/.exec(url);
     return match ? 'tg://resolve?domain=' + match[1] + '&start=' + match[2] : null;
   }
+  // Открыть чат с ботом. Внутри Telegram (мини-приложение) ссылки tg:// и window.open не работают:
+  // просим сам Telegram открыть ссылку и закрыть мини-приложение. Снаружи — обычная ссылка tg://.
+  function tgGo(url, deep) {
+    let path = '';
+    try { const u = new URL(url); path = u.pathname + u.search; } catch (e) { /* ignore */ }
+    const send = (type, data) => {
+      const d = JSON.stringify(data || {});
+      if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) { window.TelegramWebviewProxy.postEvent(type, d); return true; }
+      if (window.external && typeof window.external.notify === 'function') { window.external.notify(JSON.stringify({ eventType: type, eventData: data || {} })); return true; }
+      if (window.parent && window.parent !== window) { window.parent.postMessage(JSON.stringify({ eventType: type, eventData: data || {} }), '*'); return true; }
+      return false;
+    };
+    const inTg = !!(window.TelegramWebviewProxy || /Telegram/i.test(navigator.userAgent) || (window.parent !== window && /telegram/i.test(document.referrer)));
+    if (inTg && path && send('web_app_open_tg_link', { path_full: path })) { setTimeout(() => send('web_app_close'), 400); return 'tg'; }
+    location.href = deep || url; return 'link';
+  }
   async function tgOpen() {
     ev('tg_link');
     const demo = !real();
@@ -605,13 +621,17 @@ window.Paid = (function () {
         '<div class="stack"><button class="btn pd-shine" id="tgapp">Открыть Telegram</button><button class="btn" id="tgweb">Открыть в браузере</button></div>') + '</div>', () => {
       if (linked) return;
       const demoToast = () => H.toast('Демо: привязка Telegram доступна в аккаунте');
+      // Видимый отклик: человек понимает, что Telegram открывается, и что делать, если нет
+      const opening = () => { const box = document.querySelector('.pd-tr'); if (box) box.innerHTML = '<h2>Открываю Telegram…</h2><p class="mut">В чате с ботом нажми «Запустить» (Start) — и напоминания включатся.</p><p class="mut" style="font-size:13px">Не открылось? Найди в Telegram бота и отправь ему /start — или нажми кнопку ещё раз через пару секунд.</p><button class="btn" id="tgretry">Попробовать ещё раз</button>'; const rb = document.getElementById('tgretry'); if (rb) rb.onclick = () => tgGo(r.url, deep); };
       document.getElementById('tgapp').onclick = () => {
         ev('tg_open_app');
-        if (demo) demoToast(); else location.href = deep;
+        if (demo) { demoToast(); return; }
+        tgGo(r.url, deep); opening();
       };
       document.getElementById('tgweb').onclick = () => {
         ev('tg_open_web');
-        if (demo) demoToast(); else window.open(r.url, '_blank', 'noopener');
+        if (demo) { demoToast(); return; }
+        if (tgGo(r.url, r.url) === 'link') { /* ссылка открывается */ } opening();
       };
     });
   }
