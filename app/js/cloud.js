@@ -51,6 +51,11 @@ window.Cloud = (function () {
     link.pending = link.pending.filter(tag => tag !== source).concat(source);
   }
   if (query.has('go')) link.go = destinations.includes(query.get('go')) ? query.get('go') : '';
+  // Старые ссылки из директа приходят до загрузки профиля и онбординга.
+  if (!query.has('go') && location.hash === '#trial') {
+    link.go = 'trial';
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
   saveLink();
   function takeDestination() {
     const go = link.go;
