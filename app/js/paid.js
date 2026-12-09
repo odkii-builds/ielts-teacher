@@ -385,6 +385,7 @@ window.Paid = (function () {
   // Без давления: одна кнопка покупки, пример, короткий вопрос «что остановило» (обезличенные счётчики) и «Нет, спасибо».
   function stay() {
     ev('stay_view');
+    setTimeout(() => offerTrialOnClose('stay'), 0);
     const w = (String((CTX && CTX.text) || '').match(/[A-Za-z’'-]+/g) || []).length, p1 = price('one');
     H.openSheet('<div class="pd-stay"><h2>Твоё эссе уже готово к разбору</h2><p>' + w + ' слов написано. Осталось узнать, на какой балл.</p><ul>' +
       '<li><b>Твой Band по 4 критериям</b> — как поставит экзаменатор</li><li><b>Какие ошибки стоят баллов</b>, а какие нет</li><li><b>Твой же текст на Band 7</b> — с твоими идеями</li></ul>' +
@@ -753,8 +754,11 @@ window.Paid = (function () {
         pers.applied = on; PROMO = null; pb.disabled = false; pb.closest('.pd-prow').classList.toggle('on', on); upd(); if (on) confetti();
       };
       document.getElementById('pdback').onclick = () => (!SHOPSEC && CTX ? stay() : H.closeSheet());
-      document.getElementById('pdpay').onclick = () => (real() ? pay(sel) : demoPay(sel));
-      offerTrialOnClose('pay');
+      let paying = false;
+      document.getElementById('pdpay').onclick = () => { paying = true; return real() ? pay(sel) : demoPay(sel); };
+      // Тап мимо окна, свайп вниз и Esc ведут себя как «Не сейчас»
+      if (!SHOPSEC && CTX && H.onSheetClose) H.onSheetClose(() => { if (!paying) stay(); });
+      else offerTrialOnClose('pay');
     });
   }
   async function applyPromo(code, sku, upd) {
