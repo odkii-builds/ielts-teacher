@@ -38,7 +38,7 @@
     const mask = (em) => { const m = /^(.)[^@]*(@.+)$/.exec(String(em || '')); return m ? m[1] + '***' + m[2] : ''; };
     const row = (path, title, detail) => '<div class="rowi"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" style="flex:none;color:var(--acc)"><path d="' + path + '"/></svg><div class="grow"><b>' + title + '</b><div class="mut">' + detail + '</div></div></div>';
     const cst = (window.Paid && Paid.clubInfo && Paid.clubInfo()) || { k: 'soon', chip: 'Набор 11.12 в 12:00' };
-    const cover = '<div style="aspect-ratio:16/9;border-radius:18px;margin:0 0 14px;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;color:#fff;background:radial-gradient(120% 90% at 100% 100%,#ff5fa2 0,transparent 55%),radial-gradient(90% 80% at 0 0,#8fe3ff 0,transparent 50%),linear-gradient(135deg,#0a8bff,#0045fd 55%,#3b1fd6)"><div style="font:900 italic 34px/1 Inter,system-ui,sans-serif;letter-spacing:-.02em">IELTS Teacher Club</div><div style="margin-top:6px;font-weight:600;opacity:.9">Второй поток · Reading-спринт</div></div>';
+    const cover = '<img src="img/club-cover.webp" alt="IELTS Teacher Club" width="960" height="540" style="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:18px;margin:0 0 14px;background:#0b0b1a">';
     const head = cover + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0">IELTS Teacher Club</h2><span class="chip">' + esc(cst.chip) + '</span></div><p class="mut">Второй поток: месяц-спринт по Reading</p><div class="list">' +
       row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Задание каждый день', 'Небольшая порция Reading и чек-ин в чате') +
       row('M4 4h13v10H9l-5 4z M10 17h6l4 4V8', 'Созвон раз в неделю', 'Разбираем ошибки и стратегии вместе с Ваней') +
@@ -218,7 +218,7 @@
   // Результаты чтения: блок «Слова из текста» — то, что выделено жёлтым, с переводом и кнопкой «Добавить в карточки»
   function wordsBlock(v) {
     const m = /^#read\/(.+)$/.exec(location.hash); if (!m || !v.querySelector('#rretry') || v.querySelector('#rwords')) return;
-    const c = C(); const ws = c.E.readWords(S().marks, m[1]); if (!ws.length) return;
+    const c = C(); if (!c.E || !c.E.readWords || !c.wordKnown || !c.wordTr || !c.addFromReading) return; const ws = c.E.readWords(S().marks, m[1]); if (!ws.length) return;
     const host = v.querySelector('#rretry').parentNode; const box = document.createElement('div'); box.id = 'rwords'; box.className = 'card stack'; box.style.marginTop = '14px'; host.parentNode.insertBefore(box, host);
     const tr = {}; const have = (w) => c.P().cards.some((x) => x.t && x.t.toLowerCase() === w.text.toLowerCase());
     const draw = () => {
