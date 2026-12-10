@@ -252,3 +252,7 @@ a.lb-row,a.lb-row:hover,a.lb-row b,a.lb-row span{text-decoration:none;color:inhe
 .retry-top{width:100%;margin:2px 0 14px;font-weight:700;color:#fff;border:0;background:linear-gradient(110deg,#1f5bff,#3d8bff 45%,#6aa8ff 55%,#3d8bff 65%,#1f5bff);background-size:250% 100%;animation:pds 7s linear infinite;border-radius:16px;min-height:48px}
 
 .mode-hl{background:linear-gradient(110deg,#1f5bff,#3d8bff 60%,#6aa8ff)!important;border-color:transparent!important;color:#fff;box-shadow:0 8px 22px rgba(31,91,255,.3)}.mode-hl .mut{color:rgba(255,255,255,.85)!important}.mode-hl b,.mode-hl .grow b{color:#fff!important}.pd-mini .g .s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pd-mini .g{min-width:0}.mode-hl .mic{background:rgba(255,255,255,.2)!important}
+
+/* Раскрывающиеся блоки задания (план, образец): стрелка вправо, при открытии вниз */
+.ttl .chev{width:18px;height:18px;flex:none;margin-right:8px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;color:var(--accent,#0045fd);transition:transform .25s var(--ease,ease)}
+.open>div>.tbody .chev{transform:rotate(90deg)}

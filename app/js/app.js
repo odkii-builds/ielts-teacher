@@ -1077,9 +1077,9 @@
       const plan = kind === 't2' ? W.skeleton[task.type].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="mut" style="margin-top:8px">Идеи: ' + task.ideas.map(esc).join(' · ') + '</div>' :
         kind === 't1' ? '<li>Intro: перефразируй заголовок графика</li><li>Общий вывод (overview): 2 главных тренда/различия, без цифр</li><li>Details 1 и 2: сгруппируй данные и сравни</li><li>Не пиши мнение и причины, которых нет в данных</li></ul>' :
           '<li>Обращение и цель письма в первом абзаце</li><li>Раскрой все три пункта задания</li><li>Тон: ' + esc(task.tone) + ' — выдерживай до конца</li><li>Завершение и подпись по стилю</li></ul>';
-      h += '<div class="list" style="margin-top:12px"><div class="task" id="wplan" style="grid-template-columns:1fr"><div><button class="tbody"><div class="ttl">План и подсказки</div></button><div class="more"><div><ul class="mut" style="margin:8px 0 0;padding-left:18px">' + plan + '</div></div></div></div></div>';
+      h += '<div class="list" style="margin-top:12px"><div class="task" id="wplan" style="grid-template-columns:1fr"><div><button class="tbody" aria-expanded="false"><div class="ttl"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>План и подсказки</div></button><div class="more"><div><ul class="mut" style="margin:8px 0 0;padding-left:18px">' + plan + '</div></div></div></div></div>';
       // Задания из библиотеки: образец ответа, словарь и типичные ошибки (раскрываются по нажатию)
-      if (task.model) h += '<div class="list" style="margin-top:10px"><div class="task" id="wmodel" style="grid-template-columns:1fr"><div><button class="tbody"><div class="ttl">Образец ответа · Band ' + esc(String(task.model_band || 7.5)) + '</div><div class="mut">Открой после своей попытки</div></button><div class="more"><div style="margin:8px 0">' + task.model.map((x) => '<p>' + esc(x) + '</p>').join('') + '</div>' +
+      if (task.model) h += '<div class="list" style="margin-top:10px"><div class="task" id="wmodel" style="grid-template-columns:1fr"><div><button class="tbody" aria-expanded="false"><div class="ttl"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>Образец ответа · Band ' + esc(String(task.model_band || 7.5)) + '</div><div class="mut" style="padding-left:26px">Лучше открыть после своей попытки</div></button><div class="more"><div style="margin:8px 0">' + task.model.map((x) => '<p>' + esc(x) + '</p>').join('') + '</div>' +
         (task.vocab && task.vocab.length ? '<h3>Полезная лексика</h3><div class="tbl"><table>' + task.vocab.map((v) => '<tr><td><b>' + esc(v[0]) + '</b></td><td class="mut">' + esc(v[1]) + '</td></tr>').join('') + '</table></div>' : '') +
         (task.tips && task.tips.length ? '<h3>Типичные ошибки</h3><ul class="mut">' + task.tips.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div></div></div></div>';
     }
@@ -1088,8 +1088,8 @@
     paint(h);
     bindSeg('fk', (v) => { fKind = v; });
     bindTimer(mins, 'w' + id);
-    const pl = $('#wplan'); if (pl) pl.querySelector('.tbody').onclick = () => pl.classList.toggle('open');
-    const wm = $('#wmodel'); if (wm) wm.querySelector('.tbody').onclick = () => wm.classList.toggle('open');
+    ['#wplan', '#wmodel'].forEach((sel) => { const el = $(sel); if (!el) return; const b = el.querySelector('.tbody');
+      b.onclick = () => { el.classList.toggle('open'); b.setAttribute('aria-expanded', el.classList.contains('open')); }; });
     const cnt = () => { const a = E.analyseText($('#wt').value, id === 'free' ? segVal('fk') : kind); $('#wc').textContent = a.words + ' слов · цель ' + a.minWords + '+'; $('#wc').style.color = a.words && a.short ? 'var(--warn)' : ''; $('#wp').textContent = a.paras + ' абз.'; };
     const bk = 'ielts_wd_' + (user ? user.id : 'anon') + '_' + id; try { const b0 = JSON.parse(localStorage.getItem(bk) || 'null'); if (b0 && b0.t && b0.ts > ((p.dts || {})[id] || 0) && b0.t !== $('#wt').value) $('#wt').value = b0.t; } catch (e) { /* ignore */ }
     let dt = null; $('#wt').oninput = () => { cnt(); clearTimeout(dt); const dv = $('#wt').value; try { localStorage.setItem(bk, JSON.stringify({ t: dv, ts: Date.now() })); } catch (e) { /* ignore */ } dt = setTimeout(() => { p.drafts[id] = dv; (p.dts = p.dts || {})[id] = Date.now(); save(); }, 800); };
@@ -1638,6 +1638,7 @@
       const [c, r, d, rd, wr, ls] = await Promise.all([J('data/content.json'), J('data/resources.json'), J('data/deck.json'), J('data/reading.json'), J('data/writing.json'), J('data/listening.json').catch(() => LISTEN)]);
       try { LAUDIO = await J('data/listening_audio.json'); } catch (e) { LAUDIO = {}; }
       CONTENT = c; RES = r; DECK = d; DECKIDS = new Set(d.map((x) => x.id)); READ = rd; WRITING = wr; LISTEN = ls;
+      if (wr && window.cleanPrompt) ['task1', 'task2', 'gt'].forEach((k) => (wr[k] || []).forEach((t) => { if (t.q) t.q = cleanPrompt(t.q); }));
       { const full = (ls.tests || []).filter((t) => t.parts.every((x) => LAUDIO[t.id + '/' + x.n])); if (full.length) LISTEN = Object.assign({}, ls, { tests: full }); } // тест показываем, только когда у всех его частей есть живая озвучка
     } catch (e) { $('#view').textContent = 'Не удалось загрузить данные: ' + e.message; return; }
     window.addEventListener('hashchange', () => route());

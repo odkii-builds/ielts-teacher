@@ -280,6 +280,7 @@ window.Library = (function () {
   // Задание письма из библиотеки -> формат экрана «Письмо» (data/writing.json)
   const T2TYPE = { opinion: 'op', discussion: 'db', 'advantages-disadvantages': 'ad', 'problem-solution': 'ps', 'two-part': 'tp' };
   function toWriting(id, b) {
+    const cp = window.cleanPrompt || ((x) => x); b = Object.assign({}, b, { prompt: cp(b.prompt || '') });
     const extra = { model: b.model || null, model_band: b.model_band, vocab: b.vocab || [], tips: b.tips || [] };
     // Письмо General Training: тон, задание и образец
     if (b.task === 'GT Letter') return { gt: true, item: Object.assign({ id, tone: b.tone || 'Formal', topic: b.topic || '', q: b.prompt || '', ideas: b.plan || [] }, extra) };
