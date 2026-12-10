@@ -39,18 +39,23 @@
     const row = (path, title, detail) => '<div class="rowi"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" style="flex:none;color:var(--acc)"><path d="' + path + '"/></svg><div class="grow"><b>' + title + '</b><div class="mut">' + detail + '</div></div></div>';
     const cst = (window.Paid && Paid.clubInfo && Paid.clubInfo()) || { k: 'soon', chip: 'Набор 11.12 в 12:00' };
     const cover = '<img src="img/club-cover.webp" alt="IELTS Teacher Club" width="960" height="540" style="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:18px;margin:0 0 14px;background:#0b0b1a">';
-    const head = cover + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0">IELTS Teacher Club</h2><span class="chip">' + esc(cst.chip) + '</span></div><p class="mut">Второй поток: месяц-спринт по Reading</p><div class="list">' +
-      row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Задание каждый день', 'Небольшая порция Reading и чек-ин в чате') +
+    const now = Date.now(), OPEN = window.ClubState ? ClubState.OPEN_AT : 0, disc = OPEN + 2 * 864e5, sale = now < disc;
+    const left = (cst.sub || '').match(/Осталось (\d+)/), price = sale ? 799 : 999;
+    const head = cover + '<div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">IELTS Teacher Club · второй поток</div><h2 style="margin:4px 0 12px">Месяц подготовки к IELTS вместе</h2><div class="list">' +
+      row('M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4z M20 5h-6 M20 5v13h-6', 'Весь месяц — Reading', 'Стратегии, ловушки TRUE / FALSE / NOT GIVEN, тексты каждый день') +
+      row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Задание каждый день', 'Небольшая порция и чек-ин в чате — утром и вечером') +
       row('M4 4h13v10H9l-5 4z M10 17h6l4 4V8', 'Созвон раз в неделю', 'Разбираем ошибки и стратегии вместе с Ваней') +
       row('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6', 'Чат в Telegram', 'Готовимся вместе — так проще не бросить через две недели') +
+      row('M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5', 'Материалы', 'PDF-конспекты созвонов и полезные подборки') +
       row('M12 3l2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3z', 'Premium на 30 дней', 'Все тесты и тексты в приложении открыты, отдельно покупать не нужно') +
-      '</div>' + (cst.k === 'member' ? '' : '<p class="mut">999 ₽ за 30 дней · 799 ₽ в первые 48 часов набора · 30 мест</p>');
+      '</div>' + (cst.k === 'member' ? '' :
+      '<div class="card" style="margin-top:14px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px"><div><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;line-height:1">' + price + ' ₽</b>' + (sale ? '<s class="mut" style="font-size:17px">999 ₽</s>' : '') + '</div><div class="mut" style="margin-top:4px">за 30 дней' + (sale ? ' · цена до 13.12, 12:00' : '') + '</div></div>' +
+      '<div style="text-align:right"><b>' + (left ? left[1] : '30') + '</b><div class="mut" style="font-size:12px">мест из 30</div></div></div>');
     if (cst.k === 'member' || cst.k === 'open') {
       const body = cst.k === 'member'
         ? '<div class="card" style="margin-top:14px"><b>' + esc(cst.title) + '</b><div class="mut" style="margin-top:4px">Чат и созвоны — в Telegram. Приглашение в чат приходит сразу после оплаты. Если ты ещё не в чате, напиши Ване.</div></div>' +
           '<div class="stack" style="margin-top:12px"><a class="btn" href="' + CLUB.dm + '" target="_blank" rel="noopener">Написать Ване</a><button class="btn" id="nwc">Закрыть</button></div>'
-        : '<div class="card" style="margin-top:14px"><b>' + esc(cst.title) + '</b><div class="mut" style="margin-top:4px">' + esc(cst.sub) + '</div></div>' +
-          '<div class="stack" style="margin-top:12px"><button class="btn p" id="nwbuy">Вступить в клуб</button><button class="btn" id="nwc">Не сейчас</button></div>' +
+        : '<div class="stack" style="margin-top:12px"><button class="btn p" id="nwbuy">Вступить в Клуб за ' + price + ' ₽</button><button class="btn" id="nwc">Не сейчас</button></div>' +
           '<p class="mut" style="margin:10px 0 0;font-size:12px">После оплаты пришлю приглашение в Telegram-чат.</p>';
       C().openSheet(head + body, (el) => {
         const c = el.querySelector('#nwc'), buy = el.querySelector('#nwbuy');
