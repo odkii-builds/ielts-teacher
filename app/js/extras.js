@@ -37,12 +37,27 @@
   function clubSheet() {
     const mask = (em) => { const m = /^(.)[^@]*(@.+)$/.exec(String(em || '')); return m ? m[1] + '***' + m[2] : ''; };
     const row = (path, title, detail) => '<div class="rowi"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" style="flex:none;color:var(--acc)"><path d="' + path + '"/></svg><div class="grow"><b>' + title + '</b><div class="mut">' + detail + '</div></div></div>';
-    const head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0">IELTS Teacher Club</h2><span class="chip">Места заняты</span></div><p class="mut">Закрытая группа для регулярной подготовки</p><div class="list">' +
-      row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Дисциплина', 'Чек-ины помогают заниматься регулярно') +
-      row('M14 4H5v16h14v-8M10 15l1-4 8-8 3 3-8 8z', 'Обратная связь', 'Разбор показывает, где именно теряются баллы') +
-      row('M4 4h13v10H9l-5 4z M10 17h6l4 4V8', 'Живое общение', 'Небольшая группа, вопросы и общий созвон') +
-      row('M12 3l2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3z', 'Пробуешь новое раньше других', 'Доступ к функциям IELTS Teacher до релиза') +
-      '</div><p class="mut">3 дня без чек-инов или 2 пропущенных созвона подряд — место переходит следующему.</p>';
+    const cst = (window.Paid && Paid.clubInfo && Paid.clubInfo()) || { k: 'soon', chip: 'Набор 11.12 в 12:00' };
+    const head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0">IELTS Teacher Club</h2><span class="chip">' + esc(cst.chip) + '</span></div><p class="mut">Второй поток: месяц-спринт по Reading</p><div class="list">' +
+      row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Задание каждый день', 'Небольшая порция Reading и чек-ин в чате') +
+      row('M4 4h13v10H9l-5 4z M10 17h6l4 4V8', 'Созвон раз в неделю', 'Разбираем ошибки и стратегии вместе с Ваней') +
+      row('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6', 'Чат в Telegram', 'Готовимся вместе — так проще не бросить через две недели') +
+      row('M12 3l2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3z', 'Premium на 30 дней', 'Все тесты и тексты в приложении открыты, отдельно покупать не нужно') +
+      '</div>' + (cst.k === 'member' ? '' : '<p class="mut">999 ₽ за 30 дней · 799 ₽ в первые 48 часов набора · 30 мест</p>');
+    if (cst.k === 'member' || cst.k === 'open') {
+      const body = cst.k === 'member'
+        ? '<div class="card" style="margin-top:14px"><b>' + esc(cst.title) + '</b><div class="mut" style="margin-top:4px">Чат и созвоны — в Telegram. Приглашение в чат приходит сразу после оплаты. Если ты ещё не в чате, напиши Ване.</div></div>' +
+          '<div class="stack" style="margin-top:12px"><a class="btn" href="' + CLUB.dm + '" target="_blank" rel="noopener">Написать Ване</a><button class="btn" id="nwc">Закрыть</button></div>'
+        : '<div class="card" style="margin-top:14px"><b>' + esc(cst.title) + '</b><div class="mut" style="margin-top:4px">' + esc(cst.sub) + '</div></div>' +
+          '<div class="stack" style="margin-top:12px"><button class="btn p" id="nwbuy">Вступить в клуб</button><button class="btn" id="nwc">Не сейчас</button></div>' +
+          '<p class="mut" style="margin:10px 0 0;font-size:12px">После оплаты пришлю приглашение в Telegram-чат.</p>';
+      C().openSheet(head + body, (el) => {
+        const c = el.querySelector('#nwc'), buy = el.querySelector('#nwbuy');
+        if (c) c.onclick = () => C().closeSheet();
+        if (buy) buy.onclick = () => { C().closeSheet(true); setTimeout(() => window.Paid.openClub(), 50); };
+      });
+      return;
+    }
     const form = (val, btnId, btnLabel, timed) => '<div style="margin-top:14px"><label for="nwt" style="display:block;font-weight:600;margin-bottom:6px">Telegram</label>' +
       '<input id="nwt" type="text" placeholder="@nickname" value="' + esc(val || '') + '" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done">' +
       '<div class="mut" id="nwe" style="min-height:18px;margin-top:6px">Введи @ник или ссылку t.me/ник.</div></div>' +
@@ -51,13 +66,13 @@
       const joined = !!(st && st.joined), tg = joined && st.tg ? st.tg : '', editing = !!(st && st.edit);
       let body;
       if (joined) {
-        const card = '<div class="card" style="margin-top:14px"><b id="nwpos">' + (st.pos ? 'Вы в очереди · №' + st.pos + ' из ' + st.total : 'Вы в очереди') + '</b><div class="mut" style="margin-top:4px">Когда откроем места, дадим знать в приложении, на e-mail аккаунта' + (st.email ? ' (' + esc(st.email) + ')' : '') + ' и в Telegram.</div>' +
+        const card = '<div class="card" style="margin-top:14px"><b id="nwpos">' + (st.pos ? 'Вы в очереди · №' + st.pos + ' из ' + st.total : 'Вы в очереди') + '</b><div class="mut" style="margin-top:4px">' + (cst.k === 'full' ? 'Позовём в следующий поток первым — напишем' : 'Набор 11 декабря в 12:00 — ссылку пришлём') + ' в приложении, на e-mail аккаунта' + (st.email ? ' (' + esc(st.email) + ')' : '') + ' и в Telegram.</div>' +
           (tg && !editing ? '<div style="margin-top:10px"><span class="mut">Telegram:</span> <b id="nwtg">' + esc(tg) + '</b> <button class="btn sm" id="nwed" style="margin-left:6px">Изменить</button></div>' : '') + '</div>';
-        if (!tg) body = card + '<p class="mut" style="margin:14px 0 0">Добавьте Telegram, чтобы мы могли написать вам, если появятся свободные места.</p>' + form('', 'nws', 'Сохранить') + '<div class="stack" style="margin-top:8px"><button class="btn" id="nwc">Закрыть</button></div>';
+        if (!tg) body = card + '<p class="mut" style="margin:14px 0 0">Добавь Telegram — без него не сможем прислать приглашение в чат клуба.</p>' + form('', 'nws', 'Сохранить') + '<div class="stack" style="margin-top:8px"><button class="btn" id="nwc">Закрыть</button></div>';
         else if (editing) body = card + form(tg, 'nws', 'Сохранить') + '<div class="stack" style="margin-top:8px"><button class="btn" id="nwx">Отмена</button></div>';
         else body = card + '<div class="stack" style="margin-top:12px"><button class="btn" id="nwc">Закрыть</button></div>';
-      } else body = '<p class="mut" style="margin:14px 0 0">Подтверждение добавит тебя в лист ожидания.</p>' + form('', 'nwj', 'Подтвердить участие', true) +
-        '<p class="mut" style="margin:10px 0 0;font-size:12px">Подтверждая участие, ты принимаешь правила активности и соглашаешься, что мы напишем тебе в Telegram и на e-mail, когда откроется набор.</p>';
+      } else body = '<p class="mut" style="margin:14px 0 0">' + (cst.k === 'full' ? 'В этом потоке мест нет. Запишись в лист — позову в следующий поток первым.' : 'Запишись в лист ожидания — в 12:00 11 декабря пришлю ссылку в Telegram первым.') + '</p>' + form('', 'nwj', 'Подтвердить участие', true) +
+        '<p class="mut" style="margin:10px 0 0;font-size:12px">Подтверждая участие, ты соглашаешься, что мы напишем тебе в Telegram и на e-mail, когда откроется набор.</p>';
       C().openSheet(head + body, (el) => {
         const j = el.querySelector('#nwj'), sv = el.querySelector('#nws'), c = el.querySelector('#nwc'), x = el.querySelector('#nwx'), ed = el.querySelector('#nwed');
         const inp = el.querySelector('#nwt'), er = el.querySelector('#nwe'); const go = j || sv;
@@ -95,6 +110,7 @@
             const label = go.textContent; go.disabled = true; go.textContent = j ? 'Записываю…' : 'Сохраняю…'; inp.disabled = true;
             try {
               const r = await window.Cloud.clubWait(!!j, v);
+              try { window.Paid && Paid.ev && Paid.ev(j ? 'club_wait_join' : 'club_wait_tg'); } catch (e) { /* ignore */ }
               if (!r.joined) { S().wl = 0; S().wls = null; C().save(); draw(null); return; }
               S().wl = 1; const u = await window.Cloud.session();
               S().wls = { pos: r.pos, total: r.total, email: u ? mask(u.user.email) : '', tg: r.tg || v }; C().save();
@@ -243,8 +259,9 @@
       try {
         const {until,accepted} = await window.Cloud.clubInvitation(accept);
         const available = until > Date.now() && !accepted;
-        status.textContent = accepted ? 'Ты подтвердил участие. Организатор увидит ответ в админке.' : available ? 'Подтверди участие до '+new Date(until).toLocaleString('ru-RU')+'.' : until ? 'Срок приглашения истёк.' : 'Приглашение ещё не выдано.';
+        status.textContent = accepted ? 'Ты подтвердил участие в клубе.' : available ? 'Подтверди участие до '+new Date(until).toLocaleString('ru-RU')+'.' : until ? 'Срок приглашения истёк.' : 'Приглашение ещё не выдано.';
         button.hidden = !available;
+        if (accepted && accept && window.Paid) await window.Paid.fresh(true);
       } catch (error) {status.textContent = error.message;}
       finally {button.disabled = false;}
     }
@@ -252,9 +269,12 @@
     await refresh(false);
   };
 
+  // Для ротации баннеров: 'join' — ещё не в очереди, 'tg' — в очереди без Telegram, 'queued' — всё есть
+  N.clubState = () => { try { const x = S(); return !x.wl ? 'join' : needTg() ? 'tg' : 'queued'; } catch (e) { return 'join'; } };
+  N.clubSheet = clubSheet;
   N.after = function (v) {
     const h = location.hash || '#today'; const p = C() && C().P(); if (!p) return; const s = S();
-    if (/^#(today)?$/.test(h) && Date.now() > (needTg() ? s.hideTg : s.hideW)) { const hd = v.querySelector('.head'); if (hd) { hd.insertAdjacentHTML('afterend', bannerHtml()); bindBanner(v); const pb = v.querySelector('[data-pdb="today"]'); if (pb) pb.remove(); /* одно главное предложение на экране */ } }
+    // баннер клуба теперь в общей ротации на «Сегодня» (paid.js), отдельно не вставляем
     if (/^#read\//.test(h)) decorate(v); else bar.hidden = true;
   };
 })();

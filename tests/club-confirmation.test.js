@@ -66,11 +66,12 @@ test('клуб: подтверждение доступно только чер�
     return { '.head': head, '#nbo': open, '#nbx': close, '#nbn': banner }[sel] || null;
   } };
   window.Next.after(view);
-  open.onclick();
+  assert.equal(window.Next.clubState(), 'join');
+  window.Next.clubSheet(); // теперь открывается из ротации баннеров
 
   const join = control('nwj');
-  assert.match(sheetHtml, /Пробуешь новое раньше других/);
-  assert.match(sheetHtml, /3 дня без чек-инов/);
+  assert.match(sheetHtml, /Premium на 30 дней/);
+  assert.match(sheetHtml, /Reading/);
   assert.doesNotMatch(sheetHtml, /nwtime/);
   assert.equal(join.disabled, true);
   assert.equal(join.textContent, 'Подтвердить участие · 15 сек');

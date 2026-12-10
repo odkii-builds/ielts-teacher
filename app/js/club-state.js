@@ -1,0 +1,29 @@
+/* Состояние клуба для плашки на «Сегодня» и окна клуба. Чистая функция: проверяется тестом. */
+(function (root) {
+  'use strict';
+  const OPEN_AT = Date.UTC(2026, 11, 11, 9); // 11 декабря 2026, 12:00 МСК — набор во второй поток
+  const LIMIT = 30;
+  const ddmm = (ts) => new Date(ts + 3 * 36e5).toISOString().slice(5, 10).split('-').reverse().join('.');
+  const hhmm = (ts) => new Date(ts + 3 * 36e5).toISOString().slice(11, 16);
+  const left = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'место' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'места' : 'мест');
+
+  // s: { now, member, until, inList, hasTg, spots, discountUntil }
+  // k: member | soon | list | tg | open | full
+  function clubStatus(s) {
+    const now = s.now || Date.now();
+    if (s.member) return { k: 'member', chip: 'Ты в клубе', title: s.until > now ? 'Ты в клубе до ' + ddmm(s.until) : 'Ты в клубе',
+      sub: 'Reading-спринт · чат и созвоны в Telegram' };
+    if (now < OPEN_AT) {
+      if (s.inList && !s.hasTg) return { k: 'tg', chip: 'Набор 11.12 в 12:00', title: 'Добавь Telegram для клуба', sub: 'Иначе не сможем прислать приглашение' };
+      if (s.inList) return { k: 'list', chip: 'Набор 11.12 в 12:00', title: 'Набор в клуб 11 декабря в 12:00', sub: 'Ты в листе ожидания — пришлю ссылку первым' };
+      return { k: 'soon', chip: 'Набор 11.12 в 12:00', title: 'Клуб: набор 11 декабря в 12:00', sub: 'Reading-спринт и Premium внутри · 30 мест' };
+    }
+    const spots = typeof s.spots === 'number' ? Math.max(0, LIMIT - s.spots) : null;
+    if (spots === 0) return { k: 'full', chip: 'Мест нет', title: 'Места в клубе закончились', sub: 'Запишись в лист — позову в следующий поток' };
+    const sale = s.discountUntil > now;
+    return { k: 'open', chip: 'Набор открыт', title: 'Набор в клуб открыт',
+      sub: (spots != null ? 'Осталось ' + left(spots) + ' · ' : '') + (sale ? '799 ₽ до ' + ddmm(s.discountUntil) + ' ' + hhmm(s.discountUntil) : 'Reading-спринт и Premium внутри') };
+  }
+  const api = { clubStatus, OPEN_AT, LIMIT };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.ClubState = api;
+})(typeof window !== 'undefined' ? window : this);

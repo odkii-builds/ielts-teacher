@@ -38,7 +38,7 @@ window.Cloud = (function () {
   }
   function out() { try { localStorage.removeItem(TK); } catch (e) { /* ignore */ } subs.forEach((f) => f('SIGNED_OUT', null)); }
   const source = (query.get('src') || query.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
-  const destinations = ['today','placement','listening','reading','writing','cards','premium','trial'];
+  const destinations = ['today','placement','listening','reading','writing','cards','premium','trial','club'];
   let link = { pending: [], sent: [], signup: '', go: '' };
   try {
     const saved = JSON.parse(sessionStorage.getItem('ielts_link') || 'null');
@@ -125,7 +125,7 @@ window.Cloud = (function () {
     async item(id) { return call('item_get', { token: tok(), id }); },
     async unlock(id) { return call('item_unlock', { token: tok(), id }); },
     async promoCheck(code, sku) { return call('promo_check', { token: tok(), code, sku }); },
-    async checkout(sku, promo) { return call('checkout', { token: tok(), sku, promo: promo || undefined }); },
+    async checkout(sku, promo, club) { return call('checkout', { token: tok(), sku, ...club, promo: promo || undefined }); },
     async myOrders() { return call('my_orders', { token: tok() }); },
     shouldSendEvent,
     sendVisits, takeDestination,
