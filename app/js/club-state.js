@@ -13,15 +13,16 @@
     const now = s.now || Date.now();
     if (s.member) return { k: 'member', chip: 'Ты в клубе', title: s.until > now ? 'Ты в клубе до ' + ddmm(s.until) : 'Ты в клубе',
       sub: 'Reading-спринт · чат и созвоны в Telegram' };
-    if (now < OPEN_AT) {
+    if (now < OPEN_AT && !s.forceOpen) {
       if (s.inList && !s.hasTg) return { k: 'tg', chip: 'Набор 11.12 в 12:00', title: 'Добавь Telegram для клуба', sub: 'Иначе не сможем прислать приглашение' };
-      if (s.inList) return { k: 'list', chip: 'Набор 11.12 в 12:00', title: 'Набор в клуб 11 декабря в 12:00', sub: 'Ты в листе ожидания — пришлю ссылку первым' };
+      if (s.inList) return { k: 'list', chip: 'Набор 11.12 в 12:00', title: 'Набор в Клуб 11 декабря в 12:00', sub: 'Ты в листе ожидания — пришлю ссылку первым' };
+      if (now >= OPEN_AT - 3 * 36e5) { const m = Math.ceil((OPEN_AT - now) / 6e4); return { k: 'soon', chip: 'Набор 11.12 в 12:00', title: 'Набор в Клуб через ' + (m >= 60 ? Math.floor(m / 60) + ' ч ' : '') + (m % 60) + ' мин', sub: 'Reading-спринт и Premium внутри · 30 мест' }; }
       return { k: 'soon', chip: 'Набор 11.12 в 12:00', title: 'Клуб: набор 11 декабря в 12:00', sub: 'Reading-спринт и Premium внутри · 30 мест' };
     }
     const spots = typeof s.spots === 'number' ? Math.max(0, LIMIT - s.spots) : null;
-    if (spots === 0) return { k: 'full', chip: 'Мест нет', title: 'Места в клубе закончились', sub: 'Запишись в лист — позову в следующий поток' };
+    if (spots === 0) return { k: 'full', chip: 'Мест нет', title: 'Места в Клубе закончились', sub: 'Запишись в лист — позову в следующий поток' };
     const sale = s.discountUntil > now;
-    return { k: 'open', chip: 'Набор открыт', title: 'Набор в клуб открыт',
+    return { k: 'open', chip: 'Набор открыт', title: 'Набор в Клуб открыт',
       sub: (spots != null ? 'Осталось ' + left(spots) + ' · ' : '') + (sale ? '799 ₽ до ' + ddmm(s.discountUntil) + ' ' + hhmm(s.discountUntil) : 'Reading-спринт и Premium внутри') };
   }
   const api = { clubStatus, OPEN_AT, LIMIT };

@@ -38,7 +38,8 @@
     const mask = (em) => { const m = /^(.)[^@]*(@.+)$/.exec(String(em || '')); return m ? m[1] + '***' + m[2] : ''; };
     const row = (path, title, detail) => '<div class="rowi"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" style="flex:none;color:var(--acc)"><path d="' + path + '"/></svg><div class="grow"><b>' + title + '</b><div class="mut">' + detail + '</div></div></div>';
     const cst = (window.Paid && Paid.clubInfo && Paid.clubInfo()) || { k: 'soon', chip: 'Набор 11.12 в 12:00' };
-    const head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0">IELTS Teacher Club</h2><span class="chip">' + esc(cst.chip) + '</span></div><p class="mut">Второй поток: месяц-спринт по Reading</p><div class="list">' +
+    const cover = '<div style="aspect-ratio:16/9;border-radius:18px;margin:0 0 14px;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;color:#fff;background:radial-gradient(120% 90% at 100% 100%,#ff5fa2 0,transparent 55%),radial-gradient(90% 80% at 0 0,#8fe3ff 0,transparent 50%),linear-gradient(135deg,#0a8bff,#0045fd 55%,#3b1fd6)"><div style="font:900 italic 34px/1 Inter,system-ui,sans-serif;letter-spacing:-.02em">IELTS Teacher Club</div><div style="margin-top:6px;font-weight:600;opacity:.9">Второй поток · Reading-спринт</div></div>';
+    const head = cover + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:0">IELTS Teacher Club</h2><span class="chip">' + esc(cst.chip) + '</span></div><p class="mut">Второй поток: месяц-спринт по Reading</p><div class="list">' +
       row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Задание каждый день', 'Небольшая порция Reading и чек-ин в чате') +
       row('M4 4h13v10H9l-5 4z M10 17h6l4 4V8', 'Созвон раз в неделю', 'Разбираем ошибки и стратегии вместе с Ваней') +
       row('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6', 'Чат в Telegram', 'Готовимся вместе — так проще не бросить через две недели') +
@@ -214,6 +215,25 @@
     });
   }
 
+  // Результаты чтения: блок «Слова из текста» — то, что выделено жёлтым, с переводом и кнопкой «Добавить в карточки»
+  function wordsBlock(v) {
+    const m = /^#read\/(.+)$/.exec(location.hash); if (!m || !v.querySelector('#rretry') || v.querySelector('#rwords')) return;
+    const c = C(); const ws = c.E.readWords(S().marks, m[1]); if (!ws.length) return;
+    const host = v.querySelector('#rretry').parentNode; const box = document.createElement('div'); box.id = 'rwords'; box.className = 'card stack'; box.style.marginTop = '14px'; host.parentNode.insertBefore(box, host);
+    const tr = {}; const have = (w) => c.P().cards.some((x) => x.t && x.t.toLowerCase() === w.text.toLowerCase());
+    const draw = () => {
+      const left = ws.filter((w) => !c.wordKnown(w.text) && !have(w));
+      box.innerHTML = '<h3 style="margin:0">Слова из текста</h3><div class="list">' + ws.map((w) => { const add = !left.includes(w); return '<div class="rowi"><div class="grow"><b>' + esc(w.text) + '</b><div class="mut" style="margin-top:2px">' + (tr[w.text] ? esc(tr[w.text]) : '…') + '</div></div><span class="' + (add ? '' : 'mut') + '">' + (add ? '✓ в карточках' : 'не добавлено') + '</span></div>'; }).join('') + '</div>' +
+        (left.length ? '<button class="btn p" id="rwadd">Добавить в карточки' + (left.length < ws.length ? ': ' + left.length : '') + '</button>' : '<div class="mut">Все слова уже в карточках</div>');
+      const b = box.querySelector('#rwadd'); if (b) b.onclick = async () => {
+        b.disabled = true; let n = 0;
+        for (const w of left) { const r = await c.addFromReading(w.text, w.ctx); if (r !== 'dup') { w.cid = r; n++; } }
+        c.save(); c.toast(n ? 'В карточки добавлено: ' + n : 'Эти слова уже есть в карточках'); draw();
+      };
+    };
+    draw(); Promise.all(ws.map(async (w) => { const k = c.P().cards.find((x) => x.t && x.t.toLowerCase() === w.text.toLowerCase() && x.ru); tr[w.text] = (k && k.ru) || await c.wordTr(w.text); })).then(() => { if (box.isConnected) draw(); });
+  }
+
   // ---------- Диагностика слов ----------
   const dg = { dom: '', batch: [] };
   function nextBatch() {
@@ -275,6 +295,6 @@
   N.after = function (v) {
     const h = location.hash || '#today'; const p = C() && C().P(); if (!p) return; const s = S();
     // баннер клуба теперь в общей ротации на «Сегодня» (paid.js), отдельно не вставляем
-    if (/^#read\//.test(h)) decorate(v); else bar.hidden = true;
+    if (/^#read\//.test(h)) { decorate(v); wordsBlock(v); } else bar.hidden = true;
   };
 })();

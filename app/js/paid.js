@@ -208,7 +208,7 @@ window.Paid = (function () {
   function rotQueue() {
     const q = [], left = ent.premium_until ? (Date.parse(ent.premium_until) - Date.now()) / DAY : 0;
     if (srvNew() && ent.prem && !ent.club && !ent.trial && left > 0 && left <= 5) return [['renew', 'Premium скоро закончится', '3 месяца — выгоднее, чем каждый месяц', '⏳']]; // важнее остального
-    { const st = clubInfo(); if (st && st.k === 'open') return [['club', st.title, st.sub, '👥']]; if (st) q.push(['club', st.title, st.sub, '👥']); }
+    { const st = clubInfo(); if (st && st.k === 'open' && Date.now() < ClubState.OPEN_AT + 2 * DAY) return [['club', st.title, st.sub, '👥']]; if (st) q.push(['club', st.title, st.sub, '👥']); }
     if (trialOk()) q.push(['trial', '7 дней Premium бесплатно', 'Все тесты и разбор эссе. Без карты', '✨']);
     if (srvNew()) q.push(['friend', '+7 дней Premium за друга', 'Дни получите оба', '🎁']);
     if (srvNew()) q.push(['tg', 'Напоминания в Telegram', 'Раз в день, если не занимался', '🔔']);
