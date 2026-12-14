@@ -203,7 +203,9 @@ window.Paid = (function () {
     const o = OFFER || {}, spots = typeof o.club_spots === 'number' ? o.club_spots : clubSpots;
     const disc = o.club_discount_until || (now >= ClubState.OPEN_AT ? ClubState.OPEN_AT + 2 * DAY : 0);
     const until = Date.parse(ent.club_until || '') || 0;
-    return ClubState.clubStatus({ now, member: ent.club > 0 && until > now, until, inList: cs !== 'join', hasTg: cs === 'queued', spots, discountUntil: disc });
+    let payLink = false;
+    try { if (/[?&]clubpay=1/.test(location.search)) sessionStorage.setItem('clubpay', '1'); payLink = sessionStorage.getItem('clubpay') === '1'; } catch (e) { payLink = false; }
+    return ClubState.clubStatus({ now, member: ent.club > 0 && until > now, until, inList: cs !== 'join', hasTg: cs === 'queued', spots, discountUntil: disc, payLink });
   }
   function rotQueue() {
     const q = [], left = ent.premium_until ? (Date.parse(ent.premium_until) - Date.now()) / DAY : 0;

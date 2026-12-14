@@ -22,3 +22,15 @@ test('после открытия: места и цена со скидкой, �
   assert.doesNotMatch(clubStatus({ now: OPEN_AT + 50 * H, spots: 5, discountUntil: OPEN_AT + 48 * H }).sub, /799/);
   assert.strictEqual(clubStatus({ now: OPEN_AT + H, spots: 30 }).k, 'full');
 });
+test('после закрытия набора: только лист ожидания на следующий поток', () => {
+  const { CLOSE_AT } = require('../app/js/club-state.js');
+  const now = CLOSE_AT + H;
+  const s = clubStatus({ now, spots: 3 });
+  assert.strictEqual(s.k, 'closed');
+  assert.match(s.title, /10 января/);
+  assert.strictEqual(clubStatus({ now, inList: true, hasTg: true }).k, 'list');
+  assert.match(clubStatus({ now, inList: true, hasTg: true }).title, /10 января/);
+  assert.strictEqual(clubStatus({ now, inList: true, hasTg: false }).k, 'tg');
+  assert.strictEqual(clubStatus({ now, member: true, until: Date.UTC(2027, 0, 10, 9) }).k, 'member');
+  assert.strictEqual(clubStatus({ now, spots: 3, payLink: true, discountUntil: 0 }).k, 'open');
+});
