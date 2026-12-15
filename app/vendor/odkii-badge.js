@@ -7,12 +7,13 @@
  * Необязательные атрибуты тега <script>:
  *   data-theme="auto|light|dark"  auto (по умолчанию) смотрит на фон страницы;
  *                                 light: тёмный текст для светлого фона, dark: светлый текст для тёмного.
- *   data-target="#footer"         CSS-селектор, куда вставить полосу. По умолчанию:
- *                                 элемент #odkii-badge, иначе конец <body>.
+ *   data-target="#footer"         CSS-селектор места для полосы. По умолчанию #odkii-badge.
+ *                                 Место может появиться позже (React, Vue): скрипт сам дождётся его.
+ *                                 Если места на странице нет, полоса встанет в конец <body>.
  *   data-text="Сайт разработан"   подпись перед логотипом.
  *   data-cta="Хочу такой же сайт" текст кнопки (без стрелки).
- *   data-manual                   не вставлять автоматически: для приложений, где экраны рисуются
- *                                 на лету. Тогда вызывайте window.OdkiiBadge.mount(элемент, { theme, text, cta }).
+ *   data-manual                   не ставить полосу в конец <body>, только в места #odkii-badge
+ *                                 (или вручную: window.OdkiiBadge.mount(элемент, { theme, text, cta })).
  *
  * Стиль меняется здесь один раз и обновляется на всех сайтах сразу.
  */
@@ -53,7 +54,7 @@
   function mount(target, o) {
     o = o || {}
     var opt = function (name, def) { return o[name] != null && o[name] !== '' ? o[name] : attr(name, def) }
-    if (!target) target = document.querySelector(attr('target', '#odkii-badge')) || document.body
+    if (!target) return
     if (target.querySelector(':scope > [data-odkii-badge]')) return
     var host = document.createElement('div')
     host.setAttribute('data-odkii-badge', '')
@@ -94,8 +95,29 @@
   }
 
   window.OdkiiBadge = { mount: mount }
-  if (script && script.hasAttribute('data-manual')) return
-  var auto = function () { mount() }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', auto)
-  else auto()
+
+  var selector = attr('target', '#odkii-badge')
+  var manual = script && script.hasAttribute('data-manual')
+  var placed = false
+  function scan() {
+    var slots = document.querySelectorAll(selector)
+    for (var i = 0; i < slots.length; i++) { mount(slots[i]); placed = true }
+  }
+  function start() {
+    scan()
+    // Места для полосы в SPA появляются после отрисовки и при смене экранов.
+    var queued = false
+    new MutationObserver(function () {
+      if (queued) return
+      queued = true
+      requestAnimationFrame(function () { queued = false; scan() })
+    }).observe(document.body, { childList: true, subtree: true })
+    if (!manual) {
+      var fallback = function () { if (!placed && !document.querySelector(selector)) { mount(document.body); placed = true } }
+      if (document.readyState === 'complete') setTimeout(fallback, 1500)
+      else window.addEventListener('load', function () { setTimeout(fallback, 1500) })
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start)
+  else start()
 })()
