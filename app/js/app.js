@@ -156,6 +156,7 @@
   const dh = (t) => '<h2 class="dh">' + esc(t) + '</h2>';
   const plusBtn = (id, label) => '<button class="ib" id="' + id + '" aria-label="' + esc(label) + '">' + ico('plus') + '</button>';
   function paint(html, animate) {
+    const pb = document.querySelector('#proof-back'); if (pb) pb.remove();
     document.body.classList.remove('drilling');
     const v = $('#view'); v.innerHTML = html; v.classList.remove('enter', 'first');
     const bootEl = document.getElementById('boot'); if (bootEl && !bootEl.classList.contains('out')) { bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 600); animate = true; v.classList.add('first'); }
@@ -169,7 +170,7 @@
   let backRO = null;
   function backBottom(v) {
     if (backRO) { backRO.disconnect(); backRO = null; }
-    const top = v.querySelector('.head .acts a.ib[aria-label="Назад"]'); if (!top) return;
+    const top = v.querySelector('.head .acts a.ib[aria-label="Назад"]'); if (!top || v.querySelector('.rbar')) return;
     const href = top.getAttribute('href'), a = document.createElement('a');
     a.className = 'btn backbot'; a.href = href; a.textContent = '← ' + (BACK_RU[href] || 'Назад'); a.hidden = true;
     v.appendChild(a);
@@ -542,7 +543,7 @@
     const p = P(); ensureSess(p); refill(p);
     const mastered = p.cards.filter((c) => c.mastered).length, work = p.cards.filter((c) => c.seen && !c.mastered).length;
     paint(head('Карточки', '<span id="csub"></span>', plusBtn('cplus', 'Добавить')) + seg('ctab', [['learn', 'Учить'], ['drill', 'Закрепить'], ['deck', 'Колода']], cst.tab) + (p.cards.filter((c) => c.seen).length >= 4 ? '<div class="list cta" id="vwlink" style="margin-top:12px"><a class="rowi" href="#vw"><div class="grow"><b>Задание IELTS со своими словами</b><div class="mut" style="margin-top:2px">Эссе, график или письмо — с выученными словами</div></div></a></div>' : '') + '<div id="cbody" style="margin-top:16px"></div>');
-    bindSeg('ctab', (v) => { cst.tab = v; if (v === 'drill') { cst.dr = null; cst.dmode = null; try { localStorage.setItem('ielts_new_drill', '1'); } catch (e) { /* ignore */ } $$('#ctab .nw, #tabs .ndot').forEach((e) => e.remove()); } drawCards(); });
+    bindSeg('ctab', (v) => { cst.tab = v; cst.only = null; if (v === 'drill') { cst.dr = null; cst.dmode = null; try { localStorage.setItem('ielts_new_drill', '1'); } catch (e) { /* ignore */ } $$('#ctab .nw, #tabs .ndot').forEach((e) => e.remove()); } drawCards(); });
     try { if (cst.tab === 'drill') { localStorage.setItem('ielts_new_drill', '1'); $$('#tabs .ndot').forEach((e) => e.remove()); } else if (!localStorage.getItem('ielts_new_drill')) { const b = $('#ctab button[data-v="drill"]'); if (b) b.insertAdjacentHTML('beforeend', '<span class="nw">Новое</span>'); } } catch (e) { /* ignore */ }
     $('#cplus').onclick = () => openSheet('<h2>Новая карточка</h2><div class="stack"><input id="cf" placeholder="Слово или фраза (English)" autocomplete="off"><input id="cb" placeholder="Перевод" autocomplete="off"><input id="cx" placeholder="Предложение с этим словом" autocomplete="off"><button class="btn p" id="cadd">Добавить</button></div>' +
       '<h3>Импорт</h3><textarea id="csv" placeholder="слово;перевод;пример — по одной на строку (или front;back)"></textarea><div style="margin-top:10px"><button class="btn" id="cimp">Импортировать</button></div>', () => {
@@ -640,12 +641,13 @@
   // ---------- Закрепление: мини-задания ----------
   const MODES = [['mix', '🎲', 'Вперемешку', 'Все типы заданий подряд'], ['order', '🧩', 'Собрать предложение', 'Расставь блоки в правильном порядке'], ['pair', '🔗', 'Сопоставить перевод', 'Слова и переводы парами'], ['gap', '✏️', 'Вставить в предложение', 'Пропущенное слово в примере'], ['recall', '💬', 'Обратный перевод', 'С русского на английский']];
   function drawModes() {
+    cst.only = null;
     document.body.classList.remove('drilling');
     $('#cbody').innerHTML = '<div class="enter"><h2 style="margin:4px 0 12px;font-size:20px">Как закрепим слова?</h2><div class="stack">' + MODES.map(([k, ic, n, d]) => '<button class="card mode" data-m="' + k + '"><span class="mic">' + ic + '</span><span><b>' + n + '</b><span class="mut">' + d + '</span></span></button>').join('') + '</div></div>';
     $$('.mode').forEach((b) => { b.onclick = () => { cst.dmode = b.dataset.m; cst.dr = null; drawDrill(); }; });
   }
   function startDrill(p) {
-    const q = E.drillQueue(p.cards, today(), 12, null, cst.dmode);
+    const q = E.drillQueue(cst.only ? p.cards.filter((c) => cst.only.includes(c.id)) : p.cards, today(), 12, null, cst.dmode);
     cst.dr = { q, i: 0, bad: {}, ids: Array.from(new Set(q.map((x) => x.id))), done: false };
   }
   function drawDrill() {
@@ -1177,13 +1179,34 @@
       });
     };
   }
+  // Оффер Premium в конце результата: только без Premium и когда все бесплатные тесты раздела пройдены
+  function resultOffer(sec) {
+    try {
+      if (!window.ResultOffer || !window.Paid || !Paid.enabled || !window.Library || !Library.leftFree) return '';
+      if (!ResultOffer.offerDue(sec, Paid.ent(), Library.leftFree(sec))) return '';
+      const o = ResultOffer.offerCopy(sec);
+      return '<section class="roffer"><b>' + esc(o.title) + '</b><span>' + esc(o.sub) + '</span><button class="btn" id="rofferbtn">' + esc(o.cta) + '</button></section>';
+    } catch (e) { return ''; }
+  }
+  function bindResultOffer() { const b = $('#rofferbtn'); if (b) b.onclick = () => { if (Paid.canTrial()) Paid.openTrial('result'); else Paid.openPremium(); }; }
+  function readingRing(raw, total, band) {
+    const R = 76, C2 = Math.round(2 * Math.PI * R * 100) / 100, off = window.ResultOffer ? ResultOffer.ringOffset(raw, total, C2) : C2;
+    return '<div class="rring"><svg viewBox="0 0 170 170" width="170" height="170" aria-hidden="true"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s2)" stroke-width="10"/><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C2 + '" stroke-dashoffset="' + off + '" transform="rotate(-90 85 85)"/></svg>' +
+      '<div class="rring-c" role="img" aria-label="Результат: ' + raw + ' из ' + total + '"><div><span class="rring-n">' + raw + '</span><span class="rring-t">/' + total + '</span></div>' + (band ? '<div class="rring-b">≈ Band ' + band + '</div>' : '') + '</div></div>';
+  }
+  function nextReadingTest(id) {
+    if (window.Paid && Paid.enabled && window.Library && Library.openNext && Library.openNext('R', id)) return;
+    const tests = READ.tests, i = tests.findIndex((x) => x.id === id), done = (x) => (P().reads || []).some((r) => r.id === x.id);
+    const order = tests.slice(i + 1).concat(tests.slice(0, i)); const x = order.find((t) => !done(t)) || order[0];
+    if (x) location.hash = '#read/' + x.id; else location.hash = '#reading';
+  }
   function viewRead(id) {
     const p = P(); const t = READ.tests.find((x) => x.id === id) || (READ.weekly || []).find((x,i) => x.id === id && readingUnlocked(i)); if (!t) { location.hash = '#reading'; return; }
     if (RS.id !== id) { RS.id = id; RS.ans = {}; RS.done = false; const last = (p.reads || []).filter((r) => r.id === id && r.ans).pop(); if (last) { RS.ans = Object.assign({}, last.ans); RS.done = true; } }
     const ans = RS.ans; const done = RS.done;
     const items = []; t.groups.forEach((g) => g.items.forEach((it) => items.push(Object.assign({ type: g.type }, it))));
     const ok = (it) => E.checkAnswer(it, ans[it.n]);
-    let h = head(t.title, esc(t.topic), back('#reading')) + (done ? '<button class="btn retry-top" id="rretry2">↻ Пройти заново</button>' : timerRow(t.minutes, 'r' + id));
+    let h = head(t.title, esc(t.topic), back('#reading')) + (done ? '' : timerRow(t.minutes, 'r' + id));
     h += '<div class="card stack rtext">' + t.paras.map((x) => '<p style="margin:0"><b style="color:var(--acc)">' + x.k + '</b>&nbsp; ' + esc(x.t) + '</p>').join('') + '</div>';
     t.groups.forEach((g) => {
       h += '<h3>' + esc(g.title) + '</h3><p class="mut" style="margin:-4px 0 10px">' + esc(g.instr) + '</p>';
@@ -1191,25 +1214,32 @@
       h += '<div class="list">' + g.items.map((it) => {
         const inp = qInput(g, it, ans, done);
         const fb = done ? '<div class="mut" style="margin-top:8px;color:var(--' + (ok(it) ? 'ok' : 'warn') + ')">' + (ok(it) ? '✓ Верно' : '✗ Верный ответ: <b>' + esc(Array.isArray(it.a) ? it.a[0] : it.a) + '</b>') + ' — ' + esc(it.why) + '</div>' : '';
-        return '<div class="rowi" style="display:block"><div><b>' + it.n + '.</b> ' + esc(it.q) + '</div>' + inp + fb + '</div>';
+        return '<div class="rowi" ' + (done ? 'data-proof="' + it.n + '"' : '') + ' style="display:block"><div><b>' + it.n + '.</b> ' + esc(it.q) + '</div>' + inp + fb + '</div>';
       }).join('') + '</div>';
     });
     if (done) {
       const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40);
       const band = E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled);
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div>' + (items.length > 1 ? '<div class="mut">≈ band ' + band + ' (пересчёт на 40 вопросов, приблизительно)</div>' : '') + '</div>' + (window.Paid && Paid.wowHtml ? Paid.wowHtml('R') : '') + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="rretry">↻ Пройти заново</button><button class="btn" id="rerr">Добавить ошибки в журнал</button></div>';
+      const shownBand = window.ResultOffer ? ResultOffer.approxBand(Number(band), items.length) : null;
+      const offer = resultOffer('R');
+      h += readingRing(raw, items.length, shownBand) + '<div id="readingTypes"></div><div id="rwordsHost"></div>' + (offer || '') + '<div class="rbar-sp"></div><div class="rbar"><div class="rbar-in">' + (offer ? '' : '<button class="btn p" id="rnext">Следующий тест →</button>') + (offer ? '<button class="btn rbar-re rbar-wide" id="rretry">↻ Пройти заново</button>' : '<button class="btn rbar-re" id="rretry" aria-label="Пройти заново">↻</button>') + '</div></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="rsub">Сдать</button></div>';
     paint(h, !RS.painted); RS.painted = true; if (window.Paid && Paid.wowBind) Paid.wowBind();
+    if (done) {
+      bindResultOffer();
+      if (typeof ReadingReview !== 'undefined') {
+        try { ReadingReview.bind(t, items); } catch (e) { /* ignore */ }
+        try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ }
+      }
+    }
+    const rnx = $('#rnext'); if (rnx) rnx.onclick = () => nextReadingTest(id);
     if (!done) bindTimer(t.minutes, 'r' + id);
     bindQ(ans);
     const sub = $('#rsub'); if (sub) sub.onclick = () => {
       const un = items.filter((it) => !String(ans[it.n] || '').trim()).length;
-      const fin = () => { RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); p.reads.push({ id, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
+      const fin = () => { RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); let types; try { types = typeof ReadingReview !== 'undefined' ? ReadingReview.breakdown(t, ans, E.checkAnswer) : undefined; } catch (e) { types = undefined; }
+        p.reads.push({ id, types, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); requestAnimationFrame(() => { const ring = document.querySelector('.rring'); if (ring) ring.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo(0, 0); }); };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
-    };
-    const re = $('#rerr'); if (re) re.onclick = () => {
-      let n = 0; items.filter((it) => !ok(it)).forEach((it) => { p.errors.push({ id: uid(), date: today(), tag: RTAG[it.type], snippet: t.title + ' · Q' + it.n + ': ' + it.q.slice(0, 60), fix: 'ответ: ' + (Array.isArray(it.a) ? it.a[0] : it.a), nodrill: true }); n++; });
-      delete p.days[today()]; save(); re.disabled = true; toast('Записано ошибок: ' + n);
     };
     const again = () => { RS.ans = {}; RS.done = false; RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
     ['#rretry', '#rretry2'].forEach((q) => { const b = $(q); if (b) b.onclick = again; });
@@ -1303,9 +1333,11 @@
     });
     if (done) {
       const raw = items.filter(ok).length; const full = !pn;
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div>' + (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '') + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div>' + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '')) + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      h += resultOffer('L');
     } else h += '<div style="margin-top:18px"><button class="btn p" id="lsub">Сдать</button></div>';
     paint(h, !LS.painted); LS.painted = true; if (window.Paid && Paid.wowBind) Paid.wowBind();
+    if (done) bindResultOffer();
     bindQ(ans);
     const refresh = () => {
       $$('[data-lp]').forEach((b) => {
@@ -1395,9 +1427,10 @@
     const wk = {}; Object.keys(p.days).forEach((d) => { const dd = p.days[d]; const dn = p.done[d] || {}; const k = dd.week; wk[k] = wk[k] || { plan: 0, done: 0 }; dd.tasks.forEach((t) => { wk[k].plan += t.minutes; if (dn[t.id]) wk[k].done += t.minutes; }); });
     const ks = Object.keys(wk).map(Number).sort((a, b) => b - a).slice(0, 8);
     if (ks.length) h += '<h3>Выполнение по неделям</h3><div class="card stack">' + ks.map((k) => { const pc = Math.round(100 * wk[k].done / Math.max(1, wk[k].plan)); return '<div><div class="sum" style="margin-bottom:6px"><span>Неделя ' + k + '</span><span>' + wk[k].done + ' / ' + wk[k].plan + ' мин</span></div><div class="bar"><i style="width:' + pc + '%"></i></div></div>'; }).join('') + '</div>';
-    if (p.reads.length) h += '<h3>Чтение</h3><div class="list">' + p.reads.slice().reverse().slice(0, 6).map((r) => { const t = READ.tests.find((x) => x.id === r.id); return '<div class="rowi"><div class="grow"><b>' + esc(t ? t.title : r.id) + '</b><div class="mut" style="margin-top:2px">' + esc(fmtD(r.date)) + '</div></div><span>' + r.raw + '/' + r.total + ' · ≈' + r.band + '</span></div>'; }).join('') + '</div>';
+    if (p.reads.length) h += '<h3>Чтение</h3><div id="readingTypes"></div><div class="list">' + p.reads.slice().reverse().slice(0, 6).map((r) => { const t = READ.tests.find((x) => x.id === r.id); return '<div class="rowi"><div class="grow"><b>' + esc(t ? t.title : r.id) + '</b><div class="mut" style="margin-top:2px">' + esc(fmtD(r.date)) + '</div></div><span>' + r.raw + '/' + r.total + ' · ≈' + r.band + '</span></div>'; }).join('') + '</div>';
     if ((p.listens || []).length) h += '<h3>Аудирование</h3><div class="list">' + p.listens.slice().reverse().slice(0, 6).map((r) => { const t = LISTEN.tests.find((x) => x.id === r.id.split('/')[0]); return '<div class="rowi"><div class="grow"><b>' + esc(t ? t.title : r.id) + (r.id.split('/')[1] !== 'all' ? ' · Part ' + r.id.split('/')[1] : '') + '</b><div class="mut" style="margin-top:2px">' + esc(fmtD(r.date)) + '</div></div><span>' + r.raw + '/' + r.total + (r.band ? ' · ≈' + r.band : '') + '</span></div>'; }).join('') + '</div>';
     paint(h);
+    if (typeof ReadingReview !== 'undefined') { try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ } }
     $('#mplus').onclick = () => openSheet('<h2>Новый пробный экзамен</h2><div class="grid4">' + E.SK.map((s) => '<div><input id="m_' + s + '" type="number" inputmode="decimal" step="0.5" min="1" max="9"><div class="mut" style="text-align:center;margin-top:4px">' + esc(SKN[s]) + '</div></div>').join('') + '</div>' +
       '<label style="display:flex;gap:10px;align-items:center;margin:16px 0"><input type="checkbox" id="m_up" checked style="width:20px;height:20px"> Обновить уровни в профиле</label><button class="btn p" id="msave">Сохранить</button>' +
       '<h3>Верные ответы → band</h3><div class="grid2"><select id="rk"><option value="listening">Аудирование</option><option value="reading_' + p.module + '">Чтение</option></select><input id="rr" type="number" inputmode="numeric" min="0" max="40" placeholder="Верных /40"></div><p class="mut" id="rout"></p>', () => {
@@ -1444,8 +1477,9 @@
     h += '<div class="sl">Учёба</div><div class="list"><div class="rowc"><b>Уровень карточек</b><div class="mut" style="margin:2px 0 12px">Сейчас: ' + userCef(p) + ' — слова на ступень выше</div>' + seg('cefm', [['auto', 'Авто'], ['B1', 'B1'], ['B2', 'B2'], ['C1', 'C1'], ['C2', 'C2']], p.cefMode || 'auto') + '</div>';
     h += '<button class="rowi" id="retest"><span class="grow">Пройти входной тест заново<div class="mut" style="margin-top:2px">' + (p.placement ? 'Сейчас: ' + esc(p.placement.cefr) + ' · ' + esc(p.placement.date) : 'Определит уровень и подберёт задания') + '</div></span>' + ico('chev', 'chev') + '</button>';
     h += '<button class="rowi" data-gl="1"><span class="grow">Что значат слова и буквы<div class="mut" style="margin-top:2px">Band, задания 1 и 2, пробный экзамен, сочетания слов…</div></span>' + ico('chev', 'chev') + '</button></div>';
-    h += '<div class="sl">Профиль</div>' + profileForm(p, 'Сохранить');
+    h += '<div class="sl">Профиль</div><div id="readingTypes"></div>' + profileForm(p, 'Сохранить');
     paint(h);
+    if (typeof ReadingReview !== 'undefined') { try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ } }
     $('#retest').onclick = () => viewPlacement((r) => { p.placement = r; p.skills = E.placementSkills(r.band); p.days = {}; syncDeck(p); sess = null; save(); toast('Уровень: ' + r.cefr); location.hash = '#set'; route(); });
     bindSeg('cefm', (v) => { p.cefMode = v; syncDeck(p); sess = null; save(); toast('Уровень карточек: ' + userCef(p)); viewSet(); });
     const ib = $('#inst'); if (ib) ib.onclick = async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else toast(ios ? 'Safari → Поделиться → На экран «Домой»' : 'Меню браузера → Установить приложение'); };
@@ -1655,18 +1689,25 @@
     t = WRITING.gt.find((x) => x.id === id); return { kind: 'gt', q: t ? (t.q || t.title) : '' };
   }
   const wordKnown = (term) => { const k = term.toLowerCase(); return P().cards.some((c) => c.t && c.t.toLowerCase() === k && (c.seen || !DECKIDS.has(c.id))); };
-  async function addFromReading(term, ctx) {
-    const p = P(); if (wordKnown(term)) return 'dup';
+  // Перевод слова: словарь приложения, затем онлайн (для блока «Слова из текста»)
+  async function wordTr(term) {
     const lx = await lexLoad(); const e = lx[term.toLowerCase()] || []; let tr = e[1] || '';
     if (!tr) { try { tr = (await onlineTr(term)) || ''; } catch (er) { tr = ''; } }
-    const nc = addWordCard(p, term, tr || 'перевод не найден', ctx); sess = null; save(); return nc.id;
+    return tr;
+  }
+  async function addFromReading(term, ctx) {
+    const p = P(); if (wordKnown(term)) return 'dup';
+    const tr = await wordTr(term);
+    if (p !== P() || wordKnown(term)) return 'dup';
+    const nc = addWordCard(p, term, tr || 'перевод не найден', ctx); nc.rd = 1; sess = null; save(); return nc.id;
   }
   function addDiagWords(list) {
     const p = P(); let n = 0;
     list.forEach((w) => { if (wordKnown(w.t)) return; addWordCard(p, w.t, w.ru, w.ex); n++; });
     if (n) { sess = null; save(); } return n;
   }
-  window.Ctx = { writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
+  const drillWords = (ids) => { cst.only = ids.slice(); cst.tab = 'drill'; cst.dmode = 'mix'; cst.dr = null; if (location.hash === '#cards') route(); else location.hash = '#cards'; };
+  window.Ctx = { drillWords, wordKnown, wordTr, writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
   if (window.Next && Next.more.length) MORE.splice(MORE.length - 1, 0, ...Next.more);
   init();
 })();

@@ -10,7 +10,7 @@
   const ST = { unk: 'Не знаю значение', pas: 'Понимаю, но не использую', str: 'Не понимаю конструкцию' };
   const DST = { use: 'Знаю и использую', some: 'Иногда использую', pas: 'Понимаю, но не употребляю', fgt: 'Забыл', new: 'Вижу впервые', unsure: 'Затрудняюсь' };
   const KIND = { t2: 'Task 2', t1: 'Task 1', gt: 'Письмо' };
-  const S = () => { const p = C().P(); const n = p.nx = p.nx || {}; n.marks = n.marks || []; n.diag = n.diag || {}; n.hideW = n.hideW || 0; n.hideTg = n.hideTg || 0; return n; };
+  const S = () => { const p = C().P(); const n = p.nx = p.nx || {}; n.marks = n.marks || []; n.pens = n.pens || []; n.diag = n.diag || {}; n.hideW = n.hideW || 0; n.hideTg = n.hideTg || 0; return n; };
   const copy = (t, msg) => {
     const ok = () => C().toast(msg || 'Скопировано');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => C().toast('Не удалось скопировать'));
@@ -172,7 +172,7 @@
     const s = S(); const key = info.text.toLowerCase();
     let mk = markOf(m[1], info.text);
     if (mk) mk.st = st; else { mk = { id: C().uid(), text: info.text, ctx: info.ctx, st, src: m[1], date: C().today() }; s.marks.push(mk); }
-    window.getSelection().removeAllRanges(); bar.hidden = true; decorate(document.getElementById('view'));
+    window.getSelection().removeAllRanges(); bar.hidden = true; unpen(document.getElementById('view')); decorate(document.getElementById('view')); paintPens(document.getElementById('view'));
     const r = await C().addFromReading(info.text, info.ctx);
     if (r !== 'dup') { mk.cid = r; C().save(); showDel(mk); return; }
     if (cardOf(mk)) { C().toast('Уже есть в карточках'); showDel(mk); } else C().toast('Уже есть в карточках');
@@ -195,17 +195,80 @@
     const m = /^#read\/(.+)$/.exec(location.hash); const mk = markOf(m[1], el.textContent);
     if (mk && cardOf(mk)) showDel(mk);
   });
+  // Маркер: выделение любого куска текста жёлтым, без карточек; хранится по тесту
+  function penInfo() {
+    const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const r = sel.getRangeAt(0); const a = r.commonAncestorContainer; const el = a.nodeType === 1 ? a : a.parentElement;
+    const host = el && el.closest && el.closest('.rtext'); if (!host || host.dataset.listenSource) return null;
+    const raw = sel.toString(); const text = raw.trim(); if (!text || text.length > 400) return null;
+    const pre = r.cloneRange(); pre.selectNodeContents(host); pre.setEnd(r.startContainer, r.startOffset);
+    const start = pre.toString().length + raw.search(/\S/);
+    return { start, end: start + text.length };
+  }
+  function addPen(src) {
+    const i = penInfo(); if (!i) return;
+    const s = S(); s.pens = s.pens.filter((x) => !(x.src === src && x.start < i.end && x.end > i.start));
+    s.pens.push({ src, start: i.start, end: i.end }); C().save();
+    window.getSelection().removeAllRanges(); bar.hidden = true; paintPens(document.getElementById('view'));
+  }
+  function unpen(v) { const h = v && v.querySelector('.rtext'); if (!h) return; h.querySelectorAll('mark.pen').forEach((el) => el.replaceWith(...el.childNodes)); h.normalize(); }
+  function paintPens(v) {
+    const m = /^#read\/(.+)$/.exec(location.hash); const host = v && v.querySelector('.rtext'); if (!m || !host) return;
+    host.querySelectorAll('mark.pen').forEach((el) => el.replaceWith(...el.childNodes)); host.normalize();
+    const pens = S().pens.filter((x) => x.src === m[1]); if (!pens.length) return;
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT); const nodes = []; let off = 0;
+    while (walker.nextNode()) { const n = walker.currentNode; nodes.push({ n, off }); off += n.length; }
+    for (const p of pens) {
+      for (const { n, off: o } of nodes) {
+        const a = Math.max(p.start, o), b = Math.min(p.end, o + n.length); if (a >= b || !n.parentNode) continue;
+        if (!n.textContent.slice(a - o, b - o).trim()) continue;
+        const r = document.createRange(); r.setStart(n, a - o); r.setEnd(n, b - o);
+        const mk = document.createElement('mark'); mk.className = 'pen'; mk.dataset.ps = p.start;
+        try { r.surroundContents(mk); } catch (e) { continue; }
+      }
+    }
+  }
+  function showPen(src, ps) {
+    bar.dataset.mode = 'pen';
+    bar.innerHTML = '<div class="sb-w">Выделение маркером</div><div class="sb-b"><button id="npen1">Убрать это</button><button id="npenall">Убрать все</button><button id="npenok">Готово</button></div>';
+    bar.hidden = false;
+    const done = () => { delete bar.dataset.mode; bar.hidden = true; paintPens(document.getElementById('view')); };
+    bar.querySelector('#npen1').onclick = () => { const s = S(); s.pens = s.pens.filter((x) => !(x.src === src && String(x.start) === String(ps))); C().save(); done(); };
+    bar.querySelector('#npenall').onclick = () => { const s = S(); s.pens = s.pens.filter((x) => x.src !== src); C().save(); done(); };
+    bar.querySelector('#npenok').onclick = () => { delete bar.dataset.mode; bar.hidden = true; };
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('.rtext mark.pen'); if (!el || e.target.closest('mark.hl')) return;
+    const m = /^#read\/(.+)$/.exec(location.hash); if (!m) return;
+    const sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
+    showPen(m[1], el.dataset.ps);
+  });
   let selT = 0;
+  const IC = (d) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const IC_PEN = IC('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>');
+  const IC_PLUS = IC('<path d="M12 5v14M5 12h14"/>');
+  const IC_X = IC('<path d="M18 6 6 18M6 6l12 12"/>');
+  function closeBar() { window.getSelection().removeAllRanges(); bar.hidden = true; }
   function refreshBar() {
     if (!/^#read\//.test(location.hash)) { hideDel(); return; }
+    if (bar.dataset.mode === 'pen') return;
     const i = selInfo();
     if (bar.dataset.mode === 'del' && !i) return;
     if (i) { const m = /^#read\/(.+)$/.exec(location.hash); const mk = m && markOf(m[1], i.text); if (mk && cardOf(mk)) { if (bar.dataset.mid !== mk.id || bar.hidden) showDel(mk); return; } }
     delete bar.dataset.mode; delete bar.dataset.mid;
-    if (!i) { bar.hidden = true; return; }
-    bar.innerHTML = '<div class="sb-w">«' + esc(i.text) + '» → в карточки</div><div class="sb-b">' + Object.keys(ST).map((k) => '<button data-k="' + k + '">' + ST[k] + '</button>').join('') + '</div>';
+    if (!i) {
+      const pi = penInfo(); const pm = /^#read\/(.+)$/.exec(location.hash);
+      if (pi && pm) {
+        bar.innerHTML = '<div class="sb-b sb-2"><button class="pen-b">' + IC_PEN + '<span>Выделить маркером</span></button><button class="sb-x">' + IC_X + '<span>Отмена</span></button></div>'; bar.hidden = false;
+        const pbs = bar.querySelectorAll('button'); pbs.forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); });
+        pbs[0].onclick = () => addPen(pm[1]); pbs[1].onclick = closeBar;
+        return;
+      }
+      bar.hidden = true; return;
+    }
+    bar.innerHTML = '<div class="sb-w">«' + esc(i.text) + '»</div><div class="sb-b sb-3"><button class="pen-b" data-pen="1">' + IC_PEN + '<span>Маркер</span></button><button class="sb-add">' + IC_PLUS + '<span>В карточки</span></button><button class="sb-x" aria-label="Закрыть">' + IC_X + '</button></div>';
     bar.hidden = false;
-    bar.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => { addMark(selInfo() || i, b.dataset.k); }; });
+    bar.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => { if (b.dataset.pen) { const pm = /^#read\/(.+)$/.exec(location.hash); if (pm) addPen(pm[1]); return; } if (b.classList.contains('sb-x')) { closeBar(); return; } addMark(selInfo() || i, 'unk'); }; });
   }
   document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(refreshBar, 120); });
   ['touchend', 'pointerup', 'mouseup'].forEach((ev) => document.addEventListener(ev, () => { clearTimeout(selT); selT = setTimeout(refreshBar, 250); }, { passive: true }));
@@ -222,20 +285,23 @@
     });
   }
 
-  // Результаты чтения: блок «Слова из текста» — то, что выделено жёлтым, с переводом и кнопкой «Добавить в карточки»
+  // Результаты чтения: блок «Слова из текста» — то, что выделено синим, с переводом и кнопкой «Добавить в карточки»
   function wordsBlock(v) {
-    const m = /^#read\/(.+)$/.exec(location.hash); if (!m || !v.querySelector('#rretry') || v.querySelector('#rwords')) return;
-    const c = C(); if (!c.E || !c.E.readWords || !c.wordKnown || !c.wordTr || !c.addFromReading) return; const ws = c.E.readWords(S().marks, m[1]); if (!ws.length) return;
-    const host = v.querySelector('#rretry').parentNode; const box = document.createElement('div'); box.id = 'rwords'; box.className = 'card stack'; box.style.marginTop = '14px'; host.parentNode.insertBefore(box, host);
-    const tr = {}; const have = (w) => c.P().cards.some((x) => x.t && x.t.toLowerCase() === w.text.toLowerCase());
+    const host = v.querySelector('#rwordsHost'); const m = /^#read\/(.+)$/.exec(location.hash); if (!m || !host || v.querySelector('#rwords')) return;
+    const c = C(); if (!c.E || !c.E.readWords || !c.wordKnown || !c.wordTr || !c.addFromReading) return; const ws = c.E.readWords(S().marks, m[1]);
+    const box = document.createElement('div'); box.id = 'rwords'; box.className = 'card stack rwords'; host.replaceWith(box);
+    if (!ws.length) { box.innerHTML = '<div class="mut">Выдели слова в тексте, чтобы добавить их в карточки</div>'; return; }
+    const tr = {}; const have = (w) => c.wordKnown(w.text) || c.P().cards.some((x) => x.t && x.t.toLowerCase() === w.text.toLowerCase());
+    const add = async (list) => { let n = 0; for (const w of list) { const r = await c.addFromReading(w.text, w.ctx); if (r !== 'dup') { w.cid = r; n++; } } c.save(); return n; };
     const draw = () => {
-      const left = ws.filter((w) => !c.wordKnown(w.text) && !have(w));
-      box.innerHTML = '<h3 style="margin:0">Слова из текста</h3><div class="list">' + ws.map((w) => { const add = !left.includes(w); return '<div class="rowi"><div class="grow"><b>' + esc(w.text) + '</b><div class="mut" style="margin-top:2px">' + (tr[w.text] ? esc(tr[w.text]) : '…') + '</div></div><span class="' + (add ? '' : 'mut') + '">' + (add ? '✓ в карточках' : 'не добавлено') + '</span></div>'; }).join('') + '</div>' +
-        (left.length ? '<button class="btn p" id="rwadd">Добавить в карточки' + (left.length < ws.length ? ': ' + left.length : '') + '</button>' : '<div class="mut">Все слова уже в карточках</div>');
-      const b = box.querySelector('#rwadd'); if (b) b.onclick = async () => {
-        b.disabled = true; let n = 0;
-        for (const w of left) { const r = await c.addFromReading(w.text, w.ctx); if (r !== 'dup') { w.cid = r; n++; } }
-        c.save(); c.toast(n ? 'В карточки добавлено: ' + n : 'Эти слова уже есть в карточках'); draw();
+      box.innerHTML = '<h3 style="margin:0">Слова из текста</h3><div class="list rw-list">' + ws.map((w, i) => '<div class="rowi rw-row"><div class="grow"><b>' + esc(w.text) + '</b> <span class="mut">' + (tr[w.text] ? esc(tr[w.text]) : '…') + '</span></div>' +
+        (have(w) ? '<span class="rw-in">✓ в карточках</span>' : '<button type="button" class="rw-plus" data-i="' + i + '" aria-label="Добавить в карточки">+</button>') + '</div>').join('') + '</div>' +
+        '<button class="btn rw-fix" id="rwdrill">Закрепить слова</button>';
+      box.querySelectorAll('.rw-plus').forEach((b) => { b.onclick = async () => { b.disabled = true; const w = ws[+b.dataset.i]; const n = await add([w]); c.toast(n ? 'Добавлено в карточки' : 'Это слово уже в карточках'); draw(); }; });
+      box.querySelector('#rwdrill').onclick = async function () {
+        this.disabled = true; await add(ws.filter((w) => !have(w)));
+        const ids = ws.map((w) => c.findCardId(w.text)).filter(Boolean); this.disabled = false; draw();
+        if (ids.length && c.drillWords) c.drillWords(ids); else c.toast('Пока нечего закреплять');
       };
     };
     draw(); Promise.all(ws.map(async (w) => { const k = c.P().cards.find((x) => x.t && x.t.toLowerCase() === w.text.toLowerCase() && x.ru); tr[w.text] = (k && k.ru) || await c.wordTr(w.text); })).then(() => { if (box.isConnected) draw(); });
@@ -302,6 +368,6 @@
   N.after = function (v) {
     const h = location.hash || '#today'; const p = C() && C().P(); if (!p) return; const s = S();
     // баннер клуба теперь в общей ротации на «Сегодня» (paid.js), отдельно не вставляем
-    if (/^#read\//.test(h)) { decorate(v); wordsBlock(v); } else bar.hidden = true;
+    if (/^#read\//.test(h)) { decorate(v); paintPens(v); wordsBlock(v); } else bar.hidden = true;
   };
 })();

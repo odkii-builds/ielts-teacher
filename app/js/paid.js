@@ -210,7 +210,7 @@ window.Paid = (function () {
   function rotQueue() {
     const q = [], left = ent.premium_until ? (Date.parse(ent.premium_until) - Date.now()) / DAY : 0;
     if (srvNew() && ent.prem && !ent.club && !ent.trial && left > 0 && left <= 5) return [['renew', 'Premium скоро закончится', '3 месяца — выгоднее, чем каждый месяц', '⏳']]; // важнее остального
-    { const st = clubInfo(); if (st && st.k === 'open' && Date.now() < ClubState.OPEN_AT + 2 * DAY) return [['club', st.title, st.sub, '👥']]; if (st) q.push(['club', st.title, st.sub, '👥']); }
+    { const st = clubInfo(); if (st && st.k === 'open' && Date.now() < ClubState.OPEN_AT + 2 * DAY) return [['club', st.title, st.sub, '👥']]; if (st && st.k !== 'member') q.push(['club', st.title, st.sub, '👥']); }
     if (trialOk()) q.push(['trial', '7 дней Premium бесплатно', 'Все тесты и разбор эссе. Без карты', '✨']);
     if (srvNew()) q.push(['friend', '+7 дней Premium за друга', 'Дни получите оба', '🎁']);
     if (srvNew()) q.push(['tg', 'Напоминания в Telegram', 'Раз в день, если не занимался', '🔔']);
@@ -517,8 +517,11 @@ window.Paid = (function () {
         '<div class="stack" style="margin-top:14px"><button class="btn pd-shine" id="pdup">Открыть полный разбор</button></div><p class="mut" style="text-align:center;margin:8px 0 0">Один разбор ' + planOf('one').price + ' ₽ · пакет из 5 за ' + planOf('five').price + ' ₽</p>' +
         '<p class="mut" style="text-align:center;margin:8px 0 0">Premium: до ' + DAILY + ' разборов в день (' + MONTHLY + ' в месяц)</p>';
     }
+    const wOffer = window.ResultOffer && window.Library && Library.leftFree && ResultOffer.offerDue('W', ent, Library.leftFree('W')) ? ResultOffer.offerCopy('W') : null;
+    if (wOffer) h += '<section class="roffer"><b>' + esc(wOffer.title) + '</b><span>' + esc(wOffer.sub) + '</span><button class="btn" id="rofferbtn">' + esc(wOffer.cta) + '</button></section>';
     h += '<div class="stack" style="margin-top:10px"><button class="btn" id="pdx">Закрыть</button></div>';
     H.openSheet(h, () => {
+      const ob = document.getElementById('rofferbtn'); if (ob) ob.onclick = () => { if (trialOk()) { H.closeSheet(); trialScreen(); } else { H.closeSheet(); premium('W'); } };
       const u = document.getElementById('pdup'); if (u) u.onclick = paywall; document.getElementById('pdx').onclick = () => H.closeSheet();
       const er = document.getElementById('pderr'); if (er) er.onclick = () => { const n = H.addErrors(errorsToLog(d)); er.disabled = true; er.textContent = n ? 'Добавлено в журнал: ' + n : 'Эти ошибки уже в журнале'; };
       const vo = document.getElementById('pdvoc'); if (vo) vo.onclick = () => { const n = H.addWords(d.vocab); vo.disabled = true; vo.textContent = n ? 'Добавлено карточек: ' + n : 'Эти слова уже в карточках'; };

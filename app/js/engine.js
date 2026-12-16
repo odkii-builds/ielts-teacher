@@ -271,6 +271,8 @@
   const exTr = (c) => { const i = exIdx(c); return i === 0 ? c.exr : (c.ex2r && c.ex2r[i - 1]); };
   const isWord = (c) => !!(c && c.t && c.ex);
   /** Слово, которого касались хоть как-то: показано, выучено, повторялось, закреплялось. */
+  /** Слово, добавленное из текста для чтения (метка rd): в «Закрепить» идёт первым, даже если ещё не учили. */
+  const fromRead = (c) => !!(c && c.rd);
   const touched = (c) => isWord(c) && !!(c.seen || c.mastered || c.reps > 0 || c.lv > 0 || c.ls || c.fs || c.due || c.rv > 0);
   const MARK = /\[\[([^\[\]]+)\]\]/;
   const plain = (ex) => String(ex).replace(/\[\[([^\[\]]+)\]\]/g, '$1');
@@ -449,7 +451,7 @@
     // В пуле все слова, которых хоть как-то касались (в т.ч. выученные). Первыми идут давно не повторявшиеся,
     // слова, уже прогнанные сегодня, уходят в конец: раунды не крутят одни и те же слова.
     const rr = new Map(); cards.forEach((c) => rr.set(c.id, rnd()));
-    const ok = cards.filter(touched).sort((a, b) => ((a.ls === today ? 1 : 0) - (b.ls === today ? 1 : 0)) || String(a.ls || '').localeCompare(String(b.ls || '')) || (a.lv || 0) - (b.lv || 0) || rr.get(a.id) - rr.get(b.id));
+    const ok = cards.filter((c) => touched(c) || (fromRead(c) && isWord(c))).sort((a, b) => ((fromRead(b) ? 1 : 0) - (fromRead(a) ? 1 : 0)) || ((a.ls === today ? 1 : 0) - (b.ls === today ? 1 : 0)) || String(a.ls || '').localeCompare(String(b.ls || '')) || (a.lv || 0) - (b.lv || 0) || rr.get(a.id) - rr.get(b.id));
     const recallable = c => c.mastered && c.ru && c.ru.trim();
     if (mode === 'recall') return shuffled(ok.filter(recallable).slice(0, Math.min(max ?? 10, 10)), rnd).map(c => ({ id: c.id, type: 'recall' }));
     const pick = ok.slice(0, max);
@@ -754,6 +756,12 @@
       sec('Listening', p && p.listens, (r) => typeof r.band === 'number' ? r.band : (r.band === null || r.total !== 40 ? null : rawToBand('listening', r.raw))),
     ].filter(Boolean);
   }
-  const api = { progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  // Слова, выделенные в тексте чтения (без повторов), для блока «Слова из текста»
+  function readWords(marks, src) {
+    const seen = {}; const out = [];
+    (marks || []).forEach((m) => { if (!m || m.src !== src || !m.text) return; const k = String(m.text).toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(m); });
+    return out;
+  }
+  const api = { readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

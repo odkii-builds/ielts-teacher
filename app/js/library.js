@@ -216,7 +216,7 @@ window.Library = (function () {
     return Object.assign({}, cat, { items: local.concat((cat.items || []).filter((x) => !ids.has(x.id))) });
   }
   async function load(sec) {
-    if (!C) { C = window.Ctx; document.head.appendChild(css); }
+    if (!C) C = window.Ctx; if (!css.isConnected) document.head.appendChild(css);
     SEC = sec; EMBED = null;
     // Сразу показываем прошлый список из памяти телефона (если он свежее суток), а затем тихо обновляем с сервера
     const key = 'ielts_cat_' + sec; let cached = null, raw = '';
@@ -239,7 +239,7 @@ window.Library = (function () {
   // Задания письма из каталога — прямо во вкладке «Письмо» (без отдельной страницы библиотеки)
   let EMBED = null, WCAT = null, WAT = 0;
   async function fillW(el, task) {
-    if (!C) { C = window.Ctx; document.head.appendChild(css); }
+    if (!C) C = window.Ctx; if (!css.isConnected) document.head.appendChild(css);
     if (!el) return;
     try {
       if (!WCAT || Date.now() - WAT > 60000) { WAT = Date.now(); WCAT = null; } if (!WCAT) WCAT = real() ? await Cloud.catalog('W') : demoCatalog('W');
@@ -329,24 +329,57 @@ window.Library = (function () {
     C.toast('Тест откроется в следующем обновлении');
   }
   // Сколько доступных (не закрытых) тестов раздела человек ещё не прошёл. null — неизвестно (нет каталога в памяти)
+  function catItems(sec) {
+    if (!C) C = window.Ctx;
+    let d = null;
+    if (real()) { const c = JSON.parse(localStorage.getItem('ielts_cat_' + sec) || 'null'); d = c && c.d; } else d = demoCatalog(sec);
+    return d && Array.isArray(d.items) ? d.items : null;
+  }
+  function isDone(sec, id) {
+    const P = C.P();
+    return sec === 'L' ? (P.listens || []).some((r) => r.id === id + '/all') : sec === 'W' ? (P.writes || []).some((r) => r.id === id) : (P.reads || []).some((r) => r.id === id);
+  }
   function leftFree(sec) {
     try {
-      if (!C) C = window.Ctx;
-      let d = null;
-      if (real()) { const c = JSON.parse(localStorage.getItem('ielts_cat_' + sec) || 'null'); d = c && c.d; } else d = demoCatalog(sec);
-      if (!d || !Array.isArray(d.items)) return null;
-      const P = C.P(), done = (id) => (sec === 'L' ? (P.listens || []).some((r) => r.id === id + '/all') : (P.reads || []).some((r) => r.id === id));
-      return d.items.filter((x) => x.access !== 'locked' && !done(x.id)).length;
+      const items = catItems(sec);
+      if (!items) return null;
+      return items.filter((x) => x.access !== 'locked' && !isDone(sec, x.id)).length;
     } catch (e) { return null; }
   }
+  // Открыть следующий тест раздела (непройденный по порядку библиотеки). false, если каталога нет
+  function openNext(sec, currentId) {
+    try {
+      const items = catItems(sec);
+      if (!items) return false;
+      const x = window.ResultOffer.nextTestId(items, items.filter((i) => isDone(sec, i.id)).map((i) => i.id), currentId);
+      if (!x) return false;
+      const prev = SEC; SEC = sec; start(x); SEC = prev;
+      return true;
+    } catch (e) { return false; }
+  }
   return {
-    leftFree,
+    async readingItems(){
+      if (!C) C=window.Ctx;
+      const local=C.READ.tests.filter(t=>/^r[1-5]$/.test(t.id)).map(t=>({...t,access:'free'}));
+      if (!real()) return local;
+      const catalog=await Cloud.catalog('R');
+      const ids=new Set(local.map(t=>t.id));
+      return local.concat(catalog.items.filter(t=>!ids.has(t.id)));
+    },
+    practice(x){
+      if(!['free','week','prem','owned'].includes(x.access))return;
+      const prev=SEC;
+      SEC='R';
+      start(x);
+      SEC=prev;
+    },
+    leftFree, openNext,
     view: (sec) => (sec === 'W' ? location.replace('#writing') : load(sec)),
     fillW: (el, task) => fillW(el, task),
     resetW: () => { WCAT = null; dropCache(); },
     refresh: () => { WCAT = null; return EMBED || SEC === 'W' ? C && C.render() : load(SEC); },
     // Карточки письма для экрана «Письмо» (тот же вид, что в библиотеке)
-    css: () => { if (!C) { C = window.Ctx; document.head.appendChild(css); } },
+    css: () => { if (!C) C = window.Ctx; if (!css.isConnected) document.head.appendChild(css); },
     wCard: (o) => { const prev = SEC; SEC = 'W'; const x = { id: o.id, n: o.n, title: o.title, meta: { task: o.task, minutes: o.minutes, icon: o.icon }, access: o.done ? 'owned' : 'free' }; let h = cardW(x, o.done ? 'prem' : '', o.sub); SEC = prev; h = h.replace('<button class="lb-card', '<a href="#write/' + esc(o.id) + '" class="lb-card').replace(/<\/button>$/, '</a>'); return o.done ? h.replace('>Открыт<', '>✓ Пройдено<') : h; },
     _toWriting: (id, b) => toWriting(id, b),
   };
