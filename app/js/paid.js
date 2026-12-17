@@ -68,7 +68,7 @@ window.Paid = (function () {
     if (!force && Date.now() - offerAt < 60000) return;
     try { const o = (await Cloud.offer(LS('ielts_pd_pcode') || '')).offer; if (o) { OFFER = o; offerAt = Date.now(); LS('ielts_pd_offer', JSON.stringify({ t: Date.now(), o })); } } catch (e) { /* ignore */ }
   }
-  const offer = () => (OFFER && OFFER.ends && OFFER.ends < Date.now() && OFFER.phase === 'launch' ? demoOffer() : OFFER || demoOffer());
+  const offer = () => OFFER?.ny && Date.now() >= Date.parse(OFFER.ny.until) ? demoOffer() : (OFFER && OFFER.ends && OFFER.ends < Date.now() && OFFER.phase === 'launch' ? demoOffer() : OFFER || demoOffer());
   const phase = () => offer().phase;
   const planOf = (k) => offer().plans.find((x) => x.sku === k) || { sku: k, price: BASE[k], base: BASE[k] };
   let PROMO = null; // { code, sku, price } после проверки на сервере
@@ -715,6 +715,7 @@ window.Paid = (function () {
     ];
     H.openSheet('<div class="pd-prem-h"><span>✦ Premium</span><h2>' + esc(any ? 'Все тесты и разборы — сразу' : PREM_HEAD[sec]) + '</h2><p class="mut">Бесплатно — один новый тест в неделю. С Premium открыто всё, плюс разборы эссе.</p></div>' +
       '<div class="pd-card review-features">' + pts.map(([path, t, d]) => '<div class="pd-feat"><span class="review-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></span><div class="g"><b>' + t + '</b><span class="d">' + d + '</span></div></div>').join('') + '</div>' +
+      (nyPrice('prem') ? '<div><s>'+planOf('prem').base+' ₽</s> <b>'+price('prem')+' ₽</b> <i class="pd-tg">−30%</i></div>' : '') +
       '<div class="stack"><button class="btn pd-shine" id="pmgo">' + cta('Открыть всё', price('prem') + ' ₽ / 30 дн') + '</button>' +
       '<button class="btn" id="pmpk">Или пакет тестов</button>' + '</div><p class="pd-links"><button class="pd-link" id="pmno">Пока позанимаюсь бесплатно</button></p>', () => {
       document.getElementById('pmgo').onclick = () => { ev('prem_sheet_go'); paywall(undefined, sec); };
@@ -722,6 +723,43 @@ window.Paid = (function () {
       document.getElementById('pmno').onclick = () => H.closeSheet();
       offerTrialOnClose('prem');
     });
+  }
+  function nyPrice(k) {
+    return planOf(k).why === 'ny' && price(k) === planOf(k).price;
+  }
+  function nyArt() {
+    const flakes = [[6,0,7,3],[15,-3,9,4],[24,-5,6,2],[33,-1,8,3],[44,-6,10,5],[52,-2,7,2],[61,-4,8,3],[70,-7,9,4],[78,-1,6,2],[87,-5,8,3],[95,-3,7,4],[40,-8,11,2],[66,-9,10,3],[11,-8,8,2]];
+    const fall = flakes.map(([x,d,t,r],i) => '<i style="left:' + x + '%;width:' + r + 'px;height:' + r + 'px;animation-duration:' + t + 's;animation-delay:' + d + 's;--y:' + (60 + i * 37 % 130) + 'px"></i>').join('');
+    const seg = [[0,30,45,52,90,33],[90,33,135,54,180,34],[180,34,225,53,270,33],[270,33,315,52,360,31]];
+    const col = ['#EC4899','#FBBF24','#7DD3FC','#FFFFFF','#34D399'];
+    let lights = '', n = 0;
+    seg.forEach(([x0,y0,cx,cy,x1,y1]) => [.17,.34,.5,.66,.83].forEach((t) => {
+      const x = ((1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1).toFixed(1), y = ((1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1 + 3).toFixed(1), c = col[n % 5];
+      lights += '<g class="ny-l" style="animation-delay:' + (-(n % 4) * .6) + 's"><circle cx="' + x + '" cy="' + y + '" r="6" fill="' + c + '" opacity=".25"/><circle cx="' + x + '" cy="' + y + '" r="3.2" fill="' + c + '"/></g>'; n++;
+    }));
+    const bauble = (x, top, len, c) => '<path d="M' + x + ' ' + top + 'V' + (top + len) + '" stroke="rgba(255,255,255,.55)" stroke-width="1"/><rect x="' + (x - 2.5) + '" y="' + (top + len - 2) + '" width="5" height="4" rx="1" fill="#D4D4D8"/><circle cx="' + x + '" cy="' + (top + len + 9) + '" r="8" fill="' + c + '"/><circle cx="' + (x - 3) + '" cy="' + (top + len + 6) + '" r="2.2" fill="#fff" opacity=".55"/>';
+    return '<div class="ny-fall" aria-hidden="true">' + fall + '</div>' +
+      '<svg class="ny-garland" viewBox="0 0 360 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><path d="M0 33Q45 55 90 36Q135 57 180 37Q225 56 270 36Q315 55 360 34" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>' +
+      bauble(292, 43, 18, '#EC4899') + bauble(318, 42, 34, '#FBBF24') + bauble(342, 39, 12, '#7DD3FC') + lights + '</svg>' +
+      '<svg class="ny-snow" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path class="ny-snow2" d="M0 0H360V30C350 38 336 40 322 34C306 27 296 38 276 37C256 36 248 25 228 28C208 31 198 41 176 38C156 35 146 27 126 30C106 33 98 42 76 39C56 36 48 27 30 30C18 32 8 38 0 35Z"/><path d="M0 0H360V22C352 31 338 35 324 29C310 22 298 31 280 30C262 29 254 18 234 21C214 24 204 34 182 31C162 28 154 17 132 20C112 23 104 33 84 32C64 31 56 20 38 22C24 24 12 31 0 27Z"/><g class="ny-glint"><circle cx="58" cy="14" r="1.3"/><circle cx="150" cy="10" r="1"/><circle cx="214" cy="15" r="1.3"/><circle cx="300" cy="12" r="1"/></g></svg>';
+  }
+  async function nyBanner(slot) {
+    if (!slot) return;
+    try { if (Number(localStorage.getItem('nyHide')) > Date.now()) return; } catch {}
+    await Promise.all([fresh(), loadOffer()]);
+    const ny = offer().ny;
+    if (!slot.isConnected || !ny?.on || ent.prem || ent.club > 0 || Date.now() >= Date.parse(ny.until)) return;
+    const date = new Date(ny.until).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});
+    slot.innerHTML = '<section class="ny-sale">' + nyArt() + '<button class="ny-x" aria-label="Скрыть на сутки">×</button>' +
+      '<strong><em>−' + (Number(ny.pct) || 30) + '%</em> на Premium</strong><span>Новогодняя скидка до ' + esc(date) + '</span><button class="ny-go">Забрать скидку</button></section>';
+    const close = slot.querySelector('.ny-x'), buy = slot.querySelector('.ny-go');
+    close.onclick = () => {
+      slot.replaceChildren();
+      try { localStorage.setItem('nyHide',String(Date.now()+86400000)); } catch {}
+    };
+    buy.onclick = () => paywall('prem');
+    const remaining = Date.parse(ny.until)-Date.now();
+    if (remaining < 2147483647) setTimeout(()=>slot.replaceChildren(),remaining);
   }
   async function paywall(initial, sec) {
     let sel = 'prem'; PROMO = null; SHOPSEC = /^[LRW]$/.test(sec || '') ? sec : '';
@@ -743,7 +781,7 @@ window.Paid = (function () {
     // Зачёркнутая цена только при настоящей скидке (серверная фаза launch) или по проверенному промокоду
     const priceHtml = (k) => { const d = price(k) < planOf(k).base; return (d ? '<span class="pd-old">' + planOf(k).base + ' ₽</span>' : '') + '<span class="' + (d ? 'pd-hot' : '') + '">' + price(k) + ' ₽</span>' + (d ? '<span class="pd-off">−' + off(k) + '%</span>' : ''); };
     // Компактная строка тарифа: кружок выбора · название (+ короткая метка) и одна строка пользы · цена. Полный список пользы — только у выбранного.
-    const draw = () => opts(sel).map((o) => { const on = sel === o[0], tag = o[3] ? 'Выгоднее' : firstTag(o[0]), d = price(o[0]) < planOf(o[0]).base;
+    const draw = () => opts(sel).map((o) => { const on = sel === o[0], tag = nyPrice(o[0]) ? '−30%' : o[3] ? 'Выгоднее' : firstTag(o[0]), d = price(o[0]) < planOf(o[0]).base;
       return '<button class="pd-plan' + (o[3] ? ' best' : '') + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-k="' + o[0] + '"><span class="pd-rd" aria-hidden="true"></span>' +
         '<span class="pd-pg"><b>' + esc(o[1]) + (tag ? ' <i class="pd-tg">' + esc(tag) + '</i>' : '') + '</b><span class="pd-l1">' + esc(o[2][0] || '') + '</span>' + (/^prem3?$/.test(o[0]) && srvNew() ? termHtml() : '') +
         (on && o[2].length > 1 ? '<ul>' + o[2].slice(1).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</span>' +
@@ -950,7 +988,7 @@ window.Paid = (function () {
   }
 
   return {
-    enabled, preview: PREVIEW, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
+    enabled, preview: PREVIEW, nyBanner, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
     init(h) {
       H = { ...h, openSheet(html, mount) {
         h.openSheet(html, el => {
