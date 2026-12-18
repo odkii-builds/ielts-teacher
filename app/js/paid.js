@@ -116,7 +116,7 @@ window.Paid = (function () {
     '.pd-plan{display:flex!important;align-items:flex-start;gap:12px;padding:12px 14px!important;margin:8px 0!important;border-radius:16px!important}.pd-plan.best:not(.on){border:1.5px solid var(--line)!important;background:var(--s)!important}' +
     '.pd-rd{flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}.pd-plan.on .pd-rd{border-color:var(--acc);background:var(--acc)}.pd-plan.on .pd-rd:after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}' +
     '.pd-pg{flex:1;min-width:0}.pd-pg b{display:block;font-size:16px;line-height:1.25}.pd-plan.on{box-shadow:none!important}.pd-tg{white-space:nowrap;display:inline-block;font-style:normal;font-size:11px;font-weight:700;vertical-align:2px;margin-left:4px;padding:2px 7px;border-radius:999px;color:#fff;background:linear-gradient(110deg,#0045fd,#ff5fa2)}.pd-l1{display:block;font-size:13px;color:var(--mut);margin-top:2px}.pd-pg ul{margin:6px 0 0;padding-left:16px;font-size:13px;color:var(--mut)}.pd-pg li{padding:1px 0}' +
-    '.pd-pp{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end}.pd-pp b{font-size:18px;line-height:1.2}.pd-pp s{font-size:12px;color:var(--mut)}.pd-pp small{font-size:11.5px;color:var(--mut);margin-top:1px;white-space:nowrap}' +
+    '.pd-pp{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end}.pd-pp b{font-size:18px;line-height:1.2}.pd-pp s{font-size:12px;color:var(--mut)}.pd-pp b.pd-shut{font-size:13px;color:var(--mut);font-weight:700;white-space:nowrap}.pd-pp small{font-size:11.5px;color:var(--mut);margin-top:1px;white-space:nowrap}' +
     '.pd-prog{margin:26px 0 18px}.pd-pbar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.pd-pbar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#0045fd,#3d9bff,#ff5fa2)}.pd-prow2{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}.pd-prow2 b{font-size:22px;font-variant-numeric:tabular-nums}.pd-prow2 span{font-size:13px;color:var(--mut)}' +
     '.pd-shine{background:linear-gradient(110deg,#1f5bff,#3d8bff 45%,#6aa8ff 55%,#3d8bff 65%,#1f5bff)!important;background-size:250% 100%!important;animation:pds 7s linear infinite!important;box-shadow:0 6px 18px rgba(31,91,255,.25)!important;min-height:54px;border-radius:18px!important;white-space:nowrap;gap:12px}.pd-shine>b{font-weight:700;overflow:hidden;text-overflow:ellipsis}' +
     '.pd-cchip{flex:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);white-space:nowrap}' +
@@ -215,7 +215,6 @@ window.Paid = (function () {
   function rotQueue() {
     const q = [], left = ent.premium_until ? (Date.parse(ent.premium_until) - Date.now()) / DAY : 0;
     if (srvNew() && ent.prem && !ent.club && !ent.trial && left > 0 && left <= 5) return [['renew', 'Premium скоро закончится', '3 месяца — выгоднее, чем каждый месяц', '⏳']]; // важнее остального
-    { const st = clubInfo(); if (st && st.k === 'open' && Date.now() < ClubState.OPEN_AT + 2 * DAY) return [['club', st.title, st.sub, '👥']]; if (st && st.k !== 'member') q.push(['club', st.title, st.sub, '👥']); }
     if (nyNow()) { const ny = nyNow(); q.push(['ny', '−' + (Number(ny.pct) || 30) + '% на Premium', 'Новогодняя скидка до ' + nyDate(ny), '🎄']); }
     if (trialOk()) q.push(['trial', '7 дней Premium бесплатно', 'Все тесты и разбор эссе. Без карты', '✨']);
     if (srvNew()) q.push(['friend', '+7 дней Premium за друга', 'Дни получите оба', '🎁']);
@@ -564,12 +563,14 @@ window.Paid = (function () {
   // Клуб показывается первым, только если сервер включил его в предложение (участникам); тогда отметка «Выгоднее всего» только у клуба
   const CLUB_OPT = ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], true];
   const hasClub = () => offer().plans.some((x) => x.sku === 'club');
+  const clubClosed = () => !hasClub() && !(ent.club > 0) && !(ent.club_stream && ent.club_stream.renewal);
+  const clubClosedOpt = () => ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], false];
   let SHOPSEC = ''; // '' — разборы эссе; L/R/W — пакеты раздела
   // Premium уже есть, а разборы на сегодня/месяц кончились: продлевать Premium бессмысленно — предлагаем только разовые разборы
   const capHit = () => !!(CTX && !SHOPSEC && ent.prem && dailyLeft() <= 0);
   // Срок Premium выбирается переключателем внутри одной строки (30 дней / 3 месяца), чтобы не добавлять строк в список
   const premRow = (cur) => (cur === 'prem3' ? PREM3_OPT : PREM_OPT_X());
-  const opts = (cur) => { const base = (capHit() ? [] : [premRow(cur)]).concat(SHOPSEC ? packOpts(SHOPSEC) : REVIEW_OPTS); return hasClub() ? [CLUB_OPT].concat(base.map((o) => [o[0], o[1], o[2], false])) : base; };
+  const opts = (cur) => { const base = (capHit() ? [] : [premRow(cur)]).concat(SHOPSEC ? packOpts(SHOPSEC) : REVIEW_OPTS); return hasClub() ? [CLUB_OPT].concat(base.map((o) => [o[0], o[1], o[2], false])) : clubClosed() ? base.concat([clubClosedOpt()]) : base; };
   const firstTag = (k) => /^[lrw]5$/.test(k) && planOf(k).why === 'first' ? 'Первый пакет' : '';
   const noteFor = (k) => k === 'prem3' ? '≈ ' + Math.round(price(k) / 3) + ' ₽ в месяц' : k === 'club' || k === 'prem' ? '≈ ' + Math.round(price(k) / 30) + ' ₽ в день' : k === 'five' ? Math.round(price('five') / 5) + ' ₽ за разбор' : /^[lrw]\d+$/.test(k) ? Math.round(price(k) / (k.length === 3 ? 10 : 5)) + ' ₽ за тест' : 'разово';
   const examLine = () => { const d = H && H.testDays ? H.testDays() : null; return d != null && d >= 0 ? ' До экзамена ' + d + ' ' + (d % 10 === 1 && d % 100 !== 11 ? 'день' : d % 10 >= 2 && d % 10 <= 4 && (d % 100 < 10 || d % 100 >= 20) ? 'дня' : 'дней') + '.' : ''; };
@@ -757,13 +758,13 @@ window.Paid = (function () {
   function nyArt() {
     const fall = nyFall(0);
     const seg = [[0,30,45,52,90,33],[90,33,135,54,180,34],[180,34,225,53,270,33],[270,33,315,52,360,31]];
-    const col = ['#EC4899','#FBBF24','#7DD3FC','#FFFFFF','#34D399'];
+    const col = ['#EF4444','#FBBF24','#22C55E','#3B82F6'];
     let lights = '', n = 0;
     seg.forEach(([x0,y0,cx,cy,x1,y1]) => [.17,.34,.5,.66,.83].forEach((t) => {
-      const x = ((1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1).toFixed(1), y = ((1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1 + 3).toFixed(1), c = col[n % 5];
+      const x = ((1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1).toFixed(1), y = ((1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1 + 3).toFixed(1), c = col[n % 4];
       lights += '<g class="ny-l" style="animation-delay:' + (-(n % 4) * .6) + 's"><circle cx="' + x + '" cy="' + y + '" r="6" fill="' + c + '" opacity=".25"/><circle cx="' + x + '" cy="' + y + '" r="3.2" fill="' + c + '"/></g>'; n++;
     }));
-    const bauble = (x, top, len, c) => '<path d="M' + x + ' ' + top + 'V' + (top + len) + '" stroke="rgba(255,255,255,.55)" stroke-width="1"/><rect x="' + (x - 2.5) + '" y="' + (top + len - 2) + '" width="5" height="4" rx="1" fill="#D4D4D8"/><circle cx="' + x + '" cy="' + (top + len + 9) + '" r="8" fill="' + c + '"/><circle cx="' + (x - 3) + '" cy="' + (top + len + 6) + '" r="2.2" fill="#fff" opacity=".55"/>';
+    const bauble = (x, top, len, c) => '<path d="M' + x + ' 0V' + (top + len) + '" stroke="rgba(255,255,255,.55)" stroke-width="1"/><rect x="' + (x - 2.5) + '" y="' + (top + len - 2) + '" width="5" height="4" rx="1" fill="#D4D4D8"/><circle cx="' + x + '" cy="' + (top + len + 9) + '" r="8" fill="' + c + '"/><circle cx="' + (x - 3) + '" cy="' + (top + len + 6) + '" r="2.2" fill="#fff" opacity=".55"/>';
     return '<span class="ny-fall" aria-hidden="true">' + fall + '</span>' +
       '<svg class="ny-garland" viewBox="0 0 360 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><path d="M0 33Q45 55 90 36Q135 57 180 37Q225 56 270 36Q315 55 360 34" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>' +
       bauble(292, 43, 18, '#EC4899') + bauble(318, 42, 34, '#FBBF24') + bauble(342, 39, 12, '#7DD3FC') + lights + '</svg>' +
@@ -782,10 +783,10 @@ window.Paid = (function () {
   function nySmall(ny, where) {
     if (!ny) return '';
     const bauble = (x, len, c) => '<path d="M' + x + ' 0V' + len + '" stroke="rgba(255,255,255,.6)" stroke-width="1"/><circle cx="' + x + '" cy="' + (len + 7) + '" r="7" fill="' + c + '"/><circle cx="' + (x - 2.5) + '" cy="' + (len + 4.5) + '" r="1.8" fill="#fff" opacity=".6"/>';
-    const col = ['#EC4899','#FBBF24','#7DD3FC','#FFFFFF','#34D399'];
+    const col = ['#EF4444','#FBBF24','#22C55E','#3B82F6'];
     let lights = '';
     for (let n = 0; n < 22; n++) {
-      const x = 8 + n * 16, y = (6 + 4.5 * Math.abs(Math.sin((x / 360) * Math.PI * 4))).toFixed(1), c = col[n % 5];
+      const x = 8 + n * 16, y = (6 + 4.5 * Math.abs(Math.sin((x / 360) * Math.PI * 4))).toFixed(1), c = col[n % 4];
       lights += '<g class="ny-l" style="animation-delay:' + (-(n % 4) * .6) + 's"><circle cx="' + x + '" cy="' + y + '" r="4.6" fill="' + c + '" opacity=".35"/><circle cx="' + x + '" cy="' + y + '" r="2.1" fill="' + c + '"/></g>';
     }
     const wire = '<path d="M0 5Q45 16 90 5Q135 16 180 5Q225 16 270 5Q315 16 360 5" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".8"/>';
@@ -841,7 +842,7 @@ window.Paid = (function () {
     }
     if (initial === 'one' || (CTX && !SHOPSEC && !initial) || capHit()) sel = 'one'; else if (hasClub() && offer().club_spots == null) sel = 'club';
     if (initial === 'club') {
-      if (!hasClub()) return H.toast(offer().club_spots >= 30 ? 'Все места в новом потоке заняты' : 'Набор пока закрыт');
+      if (!hasClub() && !clubClosed()) return H.toast(offer().club_spots >= 30 ? 'Все места в новом потоке заняты' : 'Набор пока закрыт');
       sel = 'club';
     }
     if (initial === 'pack' && SHOPSEC) sel = SHOPSEC.toLowerCase() + '5';
@@ -849,12 +850,12 @@ window.Paid = (function () {
     // Зачёркнутая цена только при настоящей скидке (серверная фаза launch) или по проверенному промокоду
     const priceHtml = (k) => { const d = price(k) < planOf(k).base; return (d ? '<span class="pd-old">' + planOf(k).base + ' ₽</span>' : '') + '<span class="' + (d ? 'pd-hot' : '') + '">' + price(k) + ' ₽</span>' + (d ? '<span class="pd-off">−' + off(k) + '%</span>' : ''); };
     // Компактная строка тарифа: кружок выбора · название (+ короткая метка) и одна строка пользы · цена. Полный список пользы — только у выбранного.
-    const draw = () => opts(sel).map((o) => { const on = sel === o[0], tag = nyPrice(o[0]) ? '−30%' : o[3] ? 'Выгоднее' : firstTag(o[0]), d = price(o[0]) < planOf(o[0]).base;
+    const draw = () => opts(sel).map((o) => { const shut = o[0] === 'club' && !hasClub(); const on = sel === o[0], tag = shut ? '' : nyPrice(o[0]) ? '−30%' : o[3] ? 'Выгоднее' : firstTag(o[0]), d = shut ? false : price(o[0]) < planOf(o[0]).base;
       return '<button class="pd-plan' + (o[3] ? ' best' : '') + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-k="' + o[0] + '"><span class="pd-rd" aria-hidden="true"></span>' +
         '<span class="pd-pg"><b>' + esc(o[1]) + (tag ? ' <i class="pd-tg">' + esc(tag) + '</i>' : '') + '</b><span class="pd-l1">' + esc(o[2][0] || '') + '</span>' + (/^prem3?$/.test(o[0]) && srvNew() ? termHtml() : '') +
         (on && o[2].length > 1 ? '<ul>' + o[2].slice(1).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</span>' +
-        '<span class="pd-pp">' + (d ? '<s>' + planOf(o[0]).base + ' ₽</s>' : '') + '<b class="' + (d ? 'pd-hot' : '') + '">' + price(o[0]) + ' ₽</b><small>' + esc(noteFor(o[0])) + '</small></span></button>'; }).join('');
-    const label = () => cta('Оплатить', price(sel) + ' ₽');
+        '<span class="pd-pp">' + (shut ? '<b class="pd-shut">Набор закрыт</b>' : (d ? '<s>' + planOf(o[0]).base + ' ₽</s>' : '') + '<b class="' + (d ? 'pd-hot' : '') + '">' + price(o[0]) + ' ₽</b><small>' + esc(noteFor(o[0])) + '</small>') + '</span></button>'; }).join('');
+    const label = () => (sel === 'club' && !hasClub() ? cta('В лист ожидания') : cta('Оплатить', price(sel) + ' ₽'));
     // Переключатель срока; «−N%» только если 3 месяца правда дешевле трёх по 30 дней
     function termHtml() { const save = Math.round((1 - price('prem3') / (price('prem') * 3)) * 100);
       return '<span class="pd-term" role="group"><i data-t="prem" class="' + (sel !== 'prem3' ? 'on' : '') + '">30 дней</i><i data-t="prem3" class="' + (sel === 'prem3' ? 'on' : '') + '">3 месяца' + (save > 0 ? ' −' + save + '%' : '') + '</i></span>'; }
@@ -886,7 +887,7 @@ window.Paid = (function () {
       };
       document.getElementById('pdback').onclick = () => (!SHOPSEC && CTX ? stay() : H.closeSheet());
       let paying = false;
-      document.getElementById('pdpay').onclick = () => { paying = true; return real() ? pay(sel) : demoPay(sel); };
+      document.getElementById('pdpay').onclick = () => { if (sel === 'club' && !hasClub()) { paying = true; H.closeSheet(); setTimeout(() => { if (window.Next && Next.clubSheet) Next.clubSheet(); }, 80); return; } paying = true; return real() ? pay(sel) : demoPay(sel); };
       // Тап мимо окна, свайп вниз и Esc ведут себя как «Не сейчас»
       if (!SHOPSEC && CTX && H.onSheetClose) H.onSheetClose(() => { if (!paying) stay(); });
       else offerTrialOnClose('pay');

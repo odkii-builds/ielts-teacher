@@ -87,7 +87,7 @@ window.Library = (function () {
   const short = (t) => { const d = Math.ceil((t - Date.now()) / DAY); return d > 1 ? d + ' дн.' : left(t); };
   const css = document.createElement('style');
   css.textContent = '.lb-ck{width:44px!important;height:44px!important;stroke:#fff!important;stroke-width:2.6!important;fill:none!important;opacity:1!important}.lb-row .lb-ck{width:28px!important;height:28px!important}.lb-score{flex:none;font-weight:800;font-size:15px;color:#34d399;background:rgba(52,211,153,.14);padding:6px 11px;border-radius:999px;font-variant-numeric:tabular-nums}.lb-done .lb-tag{background:rgba(255,255,255,.25)!important;color:#fff!important;font-weight:800}.lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}@media(max-width:340px){.lb-grid{gap:10px}.lb-body{padding:9px 10px 11px}.lb-body b{font-size:13.5px}.lb-tag{font-size:10px;padding:2px 7px}}.lb-card{position:relative;display:flex;flex-direction:column;text-align:left;border:0;border-radius:18px;padding:0;overflow:hidden;background:var(--s);box-shadow:0 0 0 1px var(--line);color:var(--fg);transition:transform .15s}.lb-card:active{transform:scale(.97)}' +
-    '.lb-art{position:relative;height:86px;display:grid;place-items:center;color:#fff;background:radial-gradient(90% 120% at 10% 0%,rgba(255,255,255,.35),transparent 55%),linear-gradient(135deg,#0045fd,#3d9bff 60%,#7fb8ff)}.lb-art svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.95}.lb-art i{position:absolute;left:10px;bottom:8px;font-style:normal;font-size:12px;font-weight:700;opacity:.9;font-variant-numeric:tabular-nums}' +
+    '.lb-art{position:relative;height:86px;display:grid;place-items:center;color:#fff;background:radial-gradient(90% 120% at 10% 0%,rgba(255,255,255,.35),transparent 55%),linear-gradient(135deg,#0045fd,#3d9bff 60%,#7fb8ff)}.lb-art svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.95}.lb-art i{position:absolute;left:10px;top:9px;font-style:normal;font-size:12px;font-weight:800;opacity:.95;font-variant-numeric:tabular-nums}' +
     '.lb-card.prem .lb-art{background:radial-gradient(90% 120% at 10% 0%,rgba(255,255,255,.35),transparent 55%),linear-gradient(135deg,#0045fd,#3d7bff 55%,#ff5fa2)}.lb-card.locked .lb-art{background:linear-gradient(135deg,#5c6370,#8a919e)}.lb-card.locked .lb-art svg{opacity:.45}' +
     '.lb-warm{border-radius:20px;padding:18px 18px 14px;margin:0 0 14px;color:#fff;background:linear-gradient(120deg,#0045fd,#3d7bff 60%,#ff5fa2 140%)}.lb-warm-L{background:linear-gradient(120deg,#5b21b6,#9333ea 55%,#ff5fa2 130%)}.lb-warm-W{background:linear-gradient(120deg,#0f766e,#0891b2 55%,#3d7bff 130%)}.lb-warm h2{margin:0 0 6px;font-size:22px;color:#fff}.lb-warm p{margin:0 0 10px;opacity:.92;font-size:14.5px;line-height:1.4}.lb-warm ul{margin:0;padding:0;list-style:none}.lb-warm li{padding:3px 0 3px 22px;position:relative;font-size:14px}.lb-warm li:before{content:"✓";position:absolute;left:0;font-weight:800}' +
     '.lb-wh{display:flex;flex-direction:column;gap:2px;margin:24px 2px 12px}.lb-wh b{font-size:17px}.lb-wh span{font-size:12.5px;color:var(--mut,#8a93a6)}' +
@@ -100,7 +100,7 @@ window.Library = (function () {
     '.lb-sq{position:relative;flex:none;width:64px;height:64px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#5c6370,#8a919e);overflow:hidden}.lb-sq i{position:absolute;left:7px;top:5px;font-style:normal;font-size:11px;font-weight:700;color:#fff;opacity:.9}.lb-wave{display:flex;align-items:center;gap:2px;margin-top:10px}.lb-wave i{display:block;position:static;width:3px;border-radius:2px;background:#fff;opacity:.85}' +
     '.lb-rb{flex:1;min-width:0}.lb-rb b{display:block;font-size:15px;line-height:1.25}.lb-rb span{display:block;font-size:12.5px;color:var(--mut);margin-top:2px}.lb-rb em{display:inline-block;margin-top:5px;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(168,85,247,.16);color:#c084fc}' +
     '.lb-play{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#7c3aed,#ec4899);box-shadow:0 6px 16px rgba(168,85,247,.35)}.lb-play svg{width:18px;height:18px;margin-left:2px}.lb-row.locked .lb-play{background:var(--s2);color:var(--mut);box-shadow:none}.lb-row.locked .lb-play svg{width:15px;height:15px;margin:0;fill:none}.lb-row.locked .lb-wave{opacity:.45}' +
-    '.lb-paper{height:96px}.lb-w .lb-art i{left:auto;right:10px;bottom:8px;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.24)}.lb-w .lb-art svg{transform:rotate(-8deg)}' +
+    '.lb-paper{height:96px}.lb-kd{position:absolute;right:10px;bottom:8px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.24);color:#fff}.lb-w .lb-art svg{transform:rotate(-8deg)}' +
     '.lb-ban-L{background:linear-gradient(120deg,#5b21b6 0%,#9333ea 55%,#ff5fa2 130%)!important;box-shadow:0 8px 24px rgba(147,51,234,.3)!important}.lb-ban-W{background:linear-gradient(120deg,#0f766e 0%,#0891b2 55%,#3d7bff 130%)!important;box-shadow:0 8px 24px rgba(13,148,136,.3)!important}' +
     '.lb-sec-L h1,.lb-sec-L h2{background:linear-gradient(90deg,#c084fc,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}.lb-sec-W h1,.lb-sec-W h2{background:linear-gradient(90deg,#2dd4bf,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}.lb-sec-R h1,.lb-sec-R h2{background:linear-gradient(90deg,#60a5fa,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}' +
     '@media(prefers-color-scheme:light){.lb-sec-L h1,.lb-sec-L h2{background-image:linear-gradient(90deg,#7c3aed,#db2777)}.lb-sec-R h1,.lb-sec-R h2{background-image:linear-gradient(90deg,#1d4ed8,#0284c7)}.lb-sec-W h1,.lb-sec-W h2{background-image:linear-gradient(90deg,#0f766e,#0891b2)}.lb-rb em{color:#7c3aed}}' +
@@ -153,26 +153,27 @@ window.Library = (function () {
   }
   function cardL(x, cls, sub) {
     const d = x.access === 'locked' ? null : doneOf(x);
-    if (d) return '<button class="lb-row lb-done ' + cls + '" data-id="' + esc(x.id) + '"><span class="lb-sq" style="background:' + GREEN + '">' + CHECK + '</span>' +
+    if (d) return '<button class="lb-row lb-done ' + cls + '" data-id="' + esc(x.id) + '"><span class="lb-sq" style="background:' + GREEN + '">' + CHECK + '<i>' + String(x.n).padStart(2, '0') + '</i></span>' +
       '<span class="lb-rb"><b>' + esc(x.title) + '</b><span>' + esc(sub || 'Пройден · открой, чтобы посмотреть ответы') + '</span></span><span class="lb-score">' + esc(d.score) + '</span></button>';
     return '<button class="lb-row ' + cls + '" data-id="' + esc(x.id) + '"><span class="lb-sq"' + (x.access === 'locked' ? '' : ' style="background:' + palOf(x) + '"') + '>' + WAVE + '<i>' + String(x.n).padStart(2, '0') + '</i></span>' +
       '<span class="lb-rb"><b>' + esc(x.title) + '</b><span>' + esc(sub) + '</span>' + (x.access === 'locked' ? '' : '<em>' + esc(tagOf(x)) + '</em>') + '</span><span class="lb-play">' + (x.access === 'locked' ? LOCK : PLAY) + '</span></button>';
   }
-  function cardW(x, cls, sub) {
+  const numOf = (x, idx) => String(typeof idx === 'number' ? idx + 1 : x.n).padStart(2, '0');
+  function cardW(x, cls, sub, idx) {
     const dn = x.access === 'locked' ? null : doneOf(x);
-    if (dn) return '<button class="lb-card lb-w lb-done ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art" style="background:' + GREEN + '">' + CHECK + '<span class="lb-tag">' + esc(dn.score) + '</span></div><div class="lb-body"><b>' + esc(x.title) + '</b><span>Сделано · ' + esc(sub || '') + '</span></div></button>';
+    if (dn) return '<button class="lb-card lb-w lb-done ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art" style="background:' + GREEN + '">' + CHECK + '<i>' + numOf(x, idx) + '</i><span class="lb-tag">' + esc(dn.score) + '</span></div><div class="lb-body"><b>' + esc(x.title) + '</b><span>Сделано · ' + esc(sub || '') + '</span></div></button>';
     const kind = (x.meta && x.meta.task) || (x.n % 3 === 0 ? 'Task 1' : 'Task 2');
-    return '<button class="lb-card lb-w ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art lb-paper"' + (x.access === 'locked' ? '' : ' style="background:repeating-linear-gradient(180deg,transparent 0 13px,rgba(255,255,255,.18) 13px 14px),' + palOf(x) + '"') + '><svg viewBox="0 0 24 24">' + (x.meta && x.meta.icon === 'mail' ? '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/>' : '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>') + '</svg><i>' + esc(kind) + '</i>' +
+    return '<button class="lb-card lb-w ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art lb-paper"' + (x.access === 'locked' ? '' : ' style="background:repeating-linear-gradient(180deg,transparent 0 13px,rgba(255,255,255,.18) 13px 14px),' + palOf(x) + '"') + '><svg viewBox="0 0 24 24">' + (x.meta && x.meta.icon === 'mail' ? '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/>' : '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>') + '</svg><i>' + numOf(x, idx) + '</i><span class="lb-kd">' + esc(kind) + '</span>' +
       (x.access === 'locked' ? '<span class="lb-tag">' + LOCK + 'Закрыт</span>' : '<span class="lb-tag">' + tagOf(x) + '</span>') + '</div><div class="lb-body"><b>' + esc(x.title) + '</b><span>' + esc(sub) + '</span></div></button>';
   }
-  function card(x) {
+  function card(x, idx) {
     const cls = x.access === 'locked' ? 'locked' : x.access === 'prem' || x.access === 'owned' ? 'prem' : '';
     const sub = x.access === 'locked' ? (x.open_at ? 'Бесплатно через ' + short(x.open_at) : 'Только Premium или пакет') : (x.meta && x.meta.minutes ? x.meta.minutes + ' минут' : '');
     if (SEC === 'L') return cardL(x, cls, sub);
-    if (SEC === 'W') return cardW(x, cls, sub);
+    if (SEC === 'W') return cardW(x, cls, sub, idx);
     const dn = x.access === 'locked' ? null : doneOf(x);
-    if (dn) return '<button class="lb-card lb-done ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art" style="background:' + GREEN + '">' + CHECK + '<i>№ ' + String(x.n).padStart(2, '0') + '</i><span class="lb-tag">' + esc(dn.score) + '</span></div><div class="lb-body"><b>' + esc(x.title) + '</b><span>Пройден · ответы сохранены</span></div></button>';
-    return '<button class="lb-card ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art"' + (cls ? '' : ' style="background:radial-gradient(90% 120% at 10% 0%,rgba(255,255,255,.35),transparent 55%),' + PAL[x.n % PAL.length] + '"') + '><svg viewBox="0 0 24 24">' + artOf(x) + '</svg><i>№ ' + String(x.n).padStart(2, '0') + '</i>' +
+    if (dn) return '<button class="lb-card lb-done ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art" style="background:' + GREEN + '">' + CHECK + '<i>' + String(x.n).padStart(2, '0') + '</i><span class="lb-tag">' + esc(dn.score) + '</span></div><div class="lb-body"><b>' + esc(x.title) + '</b><span>Пройден · ответы сохранены</span></div></button>';
+    return '<button class="lb-card ' + cls + '" data-id="' + esc(x.id) + '"><div class="lb-art"' + (cls ? '' : ' style="background:radial-gradient(90% 120% at 10% 0%,rgba(255,255,255,.35),transparent 55%),' + PAL[x.n % PAL.length] + '"') + '><svg viewBox="0 0 24 24">' + artOf(x) + '</svg><i>' + String(x.n).padStart(2, '0') + '</i>' +
       (x.access === 'locked' ? '<span class="lb-tag">' + LOCK + 'Закрыт</span>' : '<span class="lb-tag">' + tagOf(x) + '</span>') + '</div><div class="lb-body"><b>' + esc(x.title) + '</b><span>' + esc(sub) + '</span></div></button>';
   }
   // Личный прогресс вместо счётчиков: сколько пройдено + остаток пакета, если он есть
@@ -205,10 +206,12 @@ window.Library = (function () {
     clearInterval(tick);
   }
   // Тексты, которые уже есть в приложении бесплатно, всегда стоят первыми и открыты; серверный каталог — после них
+  const LTITLE = { 'L-004': 'Lanterns and River Maps', 'L-005': 'Mills and Shadow Puppets', 'L-006': 'Pianos and Clay Tokens', 'L-007': 'Tides and Old Photographs', 'L-008': 'Benches and Empty Halls', 'L-009': 'Calligraphy and Paper Maps', 'L-010': 'Ferries and Basket Weaving', 'L-011': 'Orchards and Rain Gauges', 'L-012': 'Kites and Potters Marks', 'L-013': 'Clocks and Hidden Indexes', 'L-014': 'Night Gardens and Costumes', 'L-015': 'Cabins and Tactile Maps' };
+  const retitle = (items) => (items || []).map((x) => (LTITLE[x.id] ? Object.assign({}, x, { title: LTITLE[x.id] }) : x));
   function withLocal(sec, cat) {
     if (sec === 'L' && C.LISTEN) {
       const loc = C.LISTEN.tests.filter((t) => !/^L-/.test(t.id)).map((t, i) => ({ id: t.id, n: i + 1, title: t.title, meta: { topic: t.topic }, access: 'free', local: true }));
-      return Object.assign({}, cat, { items: loc.concat((cat.items || []).filter((x) => !/^L\d/.test(x.id))) });
+      return Object.assign({}, cat, { items: loc.concat(retitle((cat.items || []).filter((x) => !/^L\d/.test(x.id)))) });
     }
     if (sec !== 'R' || !C.READ || !C.READ.tests) return cat;
     const local = C.READ.tests.filter((t) => !/^R-/.test(t.id)).map((t, i) => ({ id: t.id, n: i + 1, title: t.title, meta: { minutes: t.minutes, topic: t.topic }, access: 'free', local: true }));
