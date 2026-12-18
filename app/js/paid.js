@@ -171,10 +171,6 @@ window.Paid = (function () {
   const ddmm = (t) => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0'); };
   function banner(where) {
     if (!enabled || ent.ban) return '';
-    if (clubDue()) {
-      const u = Date.parse(ent.club_until || '') || 0;
-      return '<button class="pd-ban" data-pdb="' + where + '" data-pdc="1"><b>Участие в клубе</b><span class="s">' + esc(u > Date.now() ? 'Оплачено до ' + ddmm(u) : 'Продлите участие на 30 дней') + '</span><span class="go">›</span></button>';
-    }
     if (where === 'writing') {
       // Экран заданий: не продаём, а зовём написать эссе. Продажа — только когда эссе уже написано (лист «Анализ текста»).
       const t = ent.prem ? 'Сегодня можно разобрать ' + dailyLeft() + ' из ' + DAILY + ' эссе' : ent.credits > 0 ? 'У тебя ' + ent.credits + ' ' + plural5(ent.credits) + ' — выбери тему ниже' : ent.free > 0 ? 'Бесплатный разбор этого месяца доступен. Выбери тему ниже и напиши эссе' : 'Выбери тему ниже, напиши эссе — и узнаешь свой балл по критериям IELTS';
@@ -562,8 +558,8 @@ window.Paid = (function () {
   const packOpts = (sec) => { const l = sec.toLowerCase(); return [[l + '10', PACK_NAME(l + '10'), ['Любые 10 тестов на выбор', 'Остаются навсегда'], false], [l + '5', PACK_NAME(l + '5'), ['Любые 5 тестов на выбор', 'Остаются навсегда'], false]]; };
   // Клуб показывается первым, только если сервер включил его в предложение (участникам); тогда отметка «Выгоднее всего» только у клуба
   const CLUB_OPT = ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], true];
-  const hasClub = () => offer().plans.some((x) => x.sku === 'club');
-  const clubClosed = () => !hasClub() && !(ent.club > 0) && !(ent.club_stream && ent.club_stream.renewal);
+  const hasClub = () => !(ent.club > 0) && offer().plans.some((x) => x.sku === 'club');
+  const clubClosed = () => !hasClub() && !(ent.club > 0);
   const clubClosedOpt = () => ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], false];
   let SHOPSEC = ''; // '' — разборы эссе; L/R/W — пакеты раздела
   // Premium уже есть, а разборы на сегодня/месяц кончились: продлевать Premium бессмысленно — предлагаем только разовые разборы
