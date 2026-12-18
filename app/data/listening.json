@@ -3,7 +3,7 @@
  "tests": [
   {
    "id": "L1",
-   "title": "Listening Test 1",
+   "title": "Booking by Phone",
    "topic": "Спортцентр · музей · проект · зелёные крыши",
    "parts": [
     {
@@ -940,7 +940,7 @@
   },
   {
    "id": "L2",
-   "title": "Listening Test 2",
+   "title": "Bikes, Bees and Sleep",
    "topic": "Прокат велосипедов · ферма-парк · сон · пчёлы в городе",
    "parts": [
     {
@@ -1751,7 +1751,7 @@
   },
   {
    "id": "L3",
-   "title": "Listening Test 3",
+   "title": "From Halls to Reefs",
    "topic": "Общежитие · сад · роман · коралловые рифы",
    "parts": [
     {

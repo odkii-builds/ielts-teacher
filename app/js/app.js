@@ -224,7 +224,7 @@
   setInterval(() => {
     if (!user || !DB.active || !P()) return;
     const p = P(); p.study = p.study || {}; const d = today(); const cur = p.study[d] || 0;
-    const nx = E.studyTick(cur, lastTouch, Date.now(), !document.hidden, /^#(read|write|t2|vw)\b/.test(location.hash) ? 1800 : 0);
+    const nx = E.studyTick(cur, lastTouch, Date.now(), !document.hidden, /^#(read|write|t2)\b/.test(location.hash) ? 1800 : 0);
     if (nx === cur) return;
     p.study[d] = nx; studyDirty++; showStudy();
     if (studyDirty >= 20) { studyDirty = 0; save(); }
@@ -318,7 +318,7 @@
     h += '<h3>План за 5 минут</h3><div class="card"><ol style="margin:0;padding-left:20px;display:grid;gap:8px"><li><b>Введение.</b> 1-е предложение — перефраз темы своими словами. 2-е — твоя позиция в сложноподчинённом (Although… / While…).</li><li><b>Абзац 1 (довод А).</b> Тема абзаца → пример или факт в пассиве → контраст с «Although».</li><li><b>Абзац 2 (довод Б).</b> Тема абзаца → один риторический вопрос → условное «If… then…» с последствием.</li><li><b>Вывод.</b> Повтори позицию другими словами → заверши коротким простым предложением.</li></ol></div>';
     h += '<h3>Проверка перед сдачей</h3><div class="card"><ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Использовал минимум 5 разных связок (although, while, whereas, because, since, unless…)?</li><li>Есть все шесть типов предложений?</li><li>Четыре абзаца: введение, два основных, вывод?</li><li>Проверил окончание -s у множественного числа (governments, а не government)?</li><li>Проверил артикли a / an / the?</li><li>Ответил на каждую часть вопроса?</li></ul></div>';
     h += '<p class="mut" style="margin-top:12px">Если сомневаешься в сложной конструкции — лучше упрости одну фразу, чем делать ошибки в каждом предложении. Но совсем без сложных не пиши.</p>';
-    h += '<div style="margin-top:12px"><a class="btn p" href="#writing" >Выбрать задание 2</a></div><div style="margin-top:8px"><a class="btn" href="#vw" >Задание со своими словами</a></div>';
+    h += '<div style="margin-top:12px"><a class="btn p" href="#writing" >Выбрать задание 2</a></div>';
     paint(h);
   }
 
@@ -351,7 +351,7 @@
     const d = dayFor(date); const done = (p.done[date] = p.done[date] || {});
     const sum = () => { const tot = d.total || 1; const dn = d.tasks.filter((t) => done[t.id]).reduce((a, t) => a + t.minutes, 0); return { dn, tot, pct: Math.round(100 * dn / tot) }; };
     const s0 = sum();
-    const sub = esc(fmtD(date, { weekday: 'long', day: 'numeric', month: 'long' })) + ' · неделя ' + d.week + ' · ' + esc(d.phaseName);
+    const sub = esc(fmtD(date, { day: 'numeric', month: 'long' })) + '<br>Этап: ' + esc(d.phaseName);
     const nav = '<button class="ib" id="dprev" aria-label="Вчера">' + ico('left') + '</button><button class="ib" id="dnext" aria-label="Завтра">' + ico('right') + '</button>';
     let h = head(isToday ? 'Сегодня' : fmtD(date), sub, nav).replace('<div><h1>', '<div class="hl"><img class="logo" src="img/logo.png?v=2" alt="" width="40" height="40"><div><h1>').replace('</div><div class="acts">', '</div></div><div class="acts">');
     h += '<div class="sum"><span id="sdn">' + s0.dn + ' из ' + d.total + ' мин</span><span id="spc">' + s0.pct + '%</span></div><div class="bar" style="margin-bottom:16px"><i id="sbar" style="width:' + s0.pct + '%"></i></div>' + (window.Paid ? '<div id="todayBanner">' + Paid.banner('today') + '</div>' : '');
@@ -543,7 +543,7 @@
   function viewCards() {
     const p = P(); ensureSess(p); refill(p);
     const mastered = p.cards.filter((c) => c.mastered).length, work = p.cards.filter((c) => c.seen && !c.mastered).length;
-    paint(head('Карточки', '<span id="csub"></span>', plusBtn('cplus', 'Добавить')) + seg('ctab', [['learn', 'Учить'], ['drill', 'Закрепить'], ['deck', 'Колода']], cst.tab) + (p.cards.filter((c) => c.seen).length >= 4 ? '<div class="list cta" id="vwlink" style="margin-top:12px"><a class="rowi" href="#vw"><div class="grow"><b>Задание IELTS со своими словами</b><div class="mut" style="margin-top:2px">Эссе, график или письмо — с выученными словами</div></div></a></div>' : '') + '<div id="cbody" style="margin-top:16px"></div>');
+    paint(head('Карточки', '<span id="csub"></span>', plusBtn('cplus', 'Добавить')) + seg('ctab', [['learn', 'Учить'], ['drill', 'Закрепить'], ['deck', 'Колода']], cst.tab) + '<div id="cbody" style="margin-top:16px"></div>');
     bindSeg('ctab', (v) => { cst.tab = v; cst.only = null; if (v === 'drill') { cst.dr = null; cst.dmode = null; try { localStorage.setItem('ielts_new_drill', '1'); } catch (e) { /* ignore */ } $$('#ctab .nw, #tabs .ndot').forEach((e) => e.remove()); } drawCards(); });
     try { if (cst.tab === 'drill') { localStorage.setItem('ielts_new_drill', '1'); $$('#tabs .ndot').forEach((e) => e.remove()); } else if (!localStorage.getItem('ielts_new_drill')) { const b = $('#ctab button[data-v="drill"]'); if (b) b.insertAdjacentHTML('beforeend', '<span class="nw">Новое</span>'); } } catch (e) { /* ignore */ }
     $('#cplus').onclick = () => openSheet('<h2>Новая карточка</h2><div class="stack"><input id="cf" placeholder="Слово или фраза (English)" autocomplete="off"><input id="cb" placeholder="Перевод" autocomplete="off"><input id="cx" placeholder="Предложение с этим словом" autocomplete="off"><button class="btn p" id="cadd">Добавить</button></div>' +
@@ -807,50 +807,6 @@
     $$('#dgp button').forEach((b) => b.onclick = () => { deckG = b.dataset.g; $$('#dgp button').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
     $$('#df button').forEach((b) => b.onclick = () => { deckF = b.dataset.f; $$('#df button').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
     draw();
-  }
-
-  // ---------- Практика: текст с выученными словами ----------
-  let vw = null;
-  function vwPick(p) {
-    const t0 = today(); const seen = p.cards.filter((c) => c.seen && c.t && c.ex).sort((a, b) => ((a.wu || 0) - (b.wu || 0)) || (hash(a.id + t0) - hash(b.id + t0)));
-    const out = []; const k = {};
-    seen.forEach((c) => { if (out.length < 6 && (k[c.pos] || 0) < 2) { k[c.pos] = (k[c.pos] || 0) + 1; out.push(c.id); } });
-    seen.forEach((c) => { if (out.length < 6 && !out.includes(c.id)) out.push(c.id); });
-    return out;
-  }
-  function viewVw() {
-    const p = P(); const t0 = today(); const W = WRITING;
-    let h = head('Задание IELTS со словами', 'Выполни задание, используя выученные слова', back('#cards'));
-    if (p.cards.filter((c) => c.seen && c.t && c.ex).length < 4) { paint(h + '<div class="card">Сначала выучи хотя бы 4 карточки — потом сюда попадут именно они.</div>'); return; }
-    if (!vw || vw.pid !== p.id || vw.date !== t0) { const ids = vwPick(p); vw = { pid: p.id, date: t0, ids, res: null, kind: ['t2', 't2', 't1', 'gt'][hash(t0) % 4], n: 0 }; }
-    const kind = vw.kind; const pool = kind === 't2' ? W.task2 : kind === 't1' ? W.task1 : W.gt;
-    const task = pool[(hash(t0 + kind) + vw.n) % pool.length]; const key = 'vw' + kind + task.id;
-    const need = kind === 't1' ? 3 : 4;
-    const cs = vw.ids.map((id) => p.cards.find((c) => c.id === id)).filter(Boolean);
-    const draft = (p.drafts && p.drafts[key]) || '';
-    const qtext = (task.q || task.title) + (kind === 't1' ? '\nDATA (' + task.kind + '): ' + dataText(task) : '');
-    h += seg('vk', [['t2', 'Задание 2 (эссе)'], ['t1', 'Задание 1 (график)'], ['gt', 'Письмо']], kind);
-    h += '<div class="card" style="margin-top:12px"><div class="mut">' + (kind === 't2' ? 'Задание 2 · ' + esc(task.topic) : kind === 't1' ? 'Задание 1' : 'Письмо · ' + esc(task.tone)) + ' · минимум ' + (kind === 't2' ? 250 : 150) + ' слов</div><p style="margin:6px 0 0">' + esc(task.q || task.title) + '</p>' + (kind === 't1' ? '<div style="margin-top:12px">' + chartHtml(task) + '</div>' : '') + '</div>';
-    h += '<h3>Вплети минимум ' + need + ' из 6 слов</h3><div class="list">' + cs.map((c, i) => '<div class="rowi"><div class="grow"><b>' + esc(c.t) + '</b> <span class="mut">— ' + esc(c.ru) + '</span><div class="mut" style="margin-top:2px">' + (vw.res ? (vw.res.used[i] ? '✓ использовано' : '✗ не найдено') + ' · ' : '') + hl(E.exOf(c)) + '</div></div></div>').join('') + '</div>';
-    h += '<textarea id="vt" style="min-height:240px;margin-top:12px" spellcheck="false" placeholder="Пиши ответ на задание. Слова должны звучать естественно, а не вставляться в каждое предложение. Черновик сохраняется сам.">' + esc(draft) + '</textarea><div class="mut" id="vwc" style="margin:4px 2px 0"></div>';
-    if (vw.res) h += '<div class="card" style="margin-top:12px"><b>' + vw.res.n + ' из ' + cs.length + '</b> слов использовано' + (vw.res.n >= need ? ' — зачтено.' : ' — нужно минимум ' + need + '.') + (vw.res.short ? '<div class="mut" style="margin-top:6px">Текст короче нормы IELTS (' + vw.res.wc + ' слов).</div>' : '') + '<div class="mut" style="margin-top:6px">Оценку и проверку естественности слов даст ИИ: «Промпт для ИИ», затем «Загрузить отчёт ИИ».</div>' + (kind === 't2' ? typesHtml(vw.text || '') : '') + ltHtml(vw.text || '', vw.lt) + '</div>';
-    h += '<div style="margin-top:12px"><button class="btn p" id="vchk">Проверить слова</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" id="vcopy">Промпт для ИИ</button><button class="btn" id="vimp">Загрузить отчёт ИИ</button></div><div style="text-align:center"><button class="link" id="vnew">Другое задание и слова</button></div>';
-    paint(h);
-    bindSeg('vk', (v) => { vw.kind = v; vw.res = null; vw.n = 0; viewVw(); });
-    const upd = () => { const a = E.analyseText($('#vt').value, kind); $('#vwc').textContent = a.words + ' слов · цель ' + a.minWords + '+'; $('#vwc').style.color = a.words && a.short ? 'var(--warn)' : ''; };
-    $('#vt').oninput = () => { upd(); p.drafts[key] = $('#vt').value; save(); }; upd();
-    $('#vchk').onclick = () => {
-      const text = $('#vt').value.trim(); const a = E.analyseText(text, kind);
-      if (a.words < 20) { toast('Напиши хотя бы 20 слов'); return; }
-      const used = cs.map((c) => E.checkSentence(c, text).used); const n = used.filter(Boolean).length;
-      used.forEach((u, i) => { if (u) cs[i].wu = (cs[i].wu || 0) + 1; });
-      p.vwrites = p.vwrites || []; p.vwrites.push({ date: t0, ids: vw.ids.slice(), n, wc: a.words, kind, task: task.id, text });
-      vw.res = { used, n, wc: a.words, short: a.short }; vw.lt = undefined; vw.text = text; save(); viewVw(); ltCheck(text).then((ms) => { if (vw && vw.text === text) { vw.lt = ms; viewVw(); } }); toast(n >= need ? 'Зачтено: ' + n + ' из ' + cs.length : 'Использовано: ' + n);
-    };
-    const full = () => qtext + '\n\nThe candidate was asked to use these target expressions naturally: ' + cs.map((c) => c.t).join('; ') + '. Also comment, for each one, whether it is used correctly and naturally (collocation, form, register), and suggest a better alternative if not.';
-    $('#vcopy').onclick = () => { const text = $('#vt').value.trim(); if (!text) { toast('Сначала напиши текст'); return; } copyText(buildPrompt(kind, full(), text)); };
-    $('#vimp').onclick = () => importSheet(p, kind, 'vw:' + task.id);
-    $('#vnew').onclick = () => { cs.forEach((c) => { c.wu = (c.wu || 0) + 1; }); vw = Object.assign(vw, { ids: vwPick(p), res: null, n: vw.n + 1 }); vw.ids = vwPick(p); save(); viewVw(); };
   }
 
   // ---------- Ошибки ----------
@@ -1136,7 +1092,7 @@
     ];
     const titles = ['Спортцентр · музей · проект · зелёные крыши', 'Прокат велосипедов · ферма-парк · сон · пчёлы', 'Общежитие · сад · роман · коралловые рифы'];
     paint(head('Аудирование', 'Формат IELTS · 4 части · 40 вопросов') +
-      '<h3>Бесплатные тесты</h3><div class="list">' + titles.map((title,i) => '<div class="rowi"><div><b>Listening Test ' + (i+1) + '</b><div class="mut">' + title + '</div></div></div>').join('') + '</div>' +
+      '<h3>Бесплатные тесты</h3><div class="list">' + titles.map((title,i) => '<div class="rowi"><div><b>' + ['Booking by Phone', 'Bikes, Bees and Sleep', 'From Halls to Reefs'][i] + '</b><div class="mut">' + title + '</div></div></div>').join('') + '</div>' +
       '<button class="pd-ban" id="audioOffer" style="margin-top:16px"><b>Новые выпуски аудиотеки</b><span class="s">Каждую неделю один тест пополняет бесплатную коллекцию. С Premium доступны все выпуски.</span><span class="go">›</span></button>' +
       '<h3>Следующая подборка · превью</h3><div class="list">' +
       [['A place to stay','Аренда жилья','Бесплатный выпуск'],['City in motion','Городской транспорт','Premium'],['On campus','Учёба в кампусе','Premium']].map(([title,topic,access]) => '<div class="rowi"><div class="grow"><b>' + title + '</b><div class="mut">' + topic + '</div></div><span class="pd-hp">' + access + '</span></div>').join('') + '</div>' +
@@ -1635,7 +1591,7 @@
         location.hash = '#today';
       }, () => { location.hash = '#today'; });
     }
-    (Object.assign({ today: viewToday, plan: viewPlan, cards: viewCards, errors: viewErrors, fix: viewFix, vw: viewVw, t2: viewT2, writing: viewWriting, write: viewWrite, reading: (Paid.enabled && window.Library ? () => Library.view('R') : viewReading), lib: (sec) => (window.Library && /^[LRW]$/.test(sec || '') ? Library.view(sec) : viewToday()), read: viewRead, listening: (Paid.enabled && window.Library ? () => Library.view('L') : viewListening), listen: viewListen, dictation: viewDictation, progress: viewProgress, res: viewRes, set: viewSet }, window.Next && Next.views)[tab] || viewToday)(parts[1], parts[2]);
+    (Object.assign({ today: viewToday, plan: viewPlan, cards: viewCards, errors: viewErrors, fix: viewFix, vw: viewCards, t2: viewT2, writing: viewWriting, write: viewWrite, reading: (Paid.enabled && window.Library ? () => Library.view('R') : viewReading), lib: (sec) => (window.Library && /^[LRW]$/.test(sec || '') ? Library.view(sec) : viewToday()), read: viewRead, listening: (Paid.enabled && window.Library ? () => Library.view('L') : viewListening), listen: viewListen, dictation: viewDictation, progress: viewProgress, res: viewRes, set: viewSet }, window.Next && Next.views)[tab] || viewToday)(parts[1], parts[2]);
     if (animate === false) $('#view').classList.remove('enter');
     window.scrollTo(0, 0);
   }
@@ -1671,7 +1627,7 @@
   async function init() {
     try {
       const J = (u) => fetch(u).then((x) => x.json());
-      const [c, r, d, rd, wr, ls] = await Promise.all([J('data/content.json'), J('data/resources.json'), J('data/deck.json'), J('data/reading.json'), J('data/writing.json'), J('data/listening.json').catch(() => LISTEN)]);
+      const [c, r, d, rd, wr, ls] = await Promise.all([J('data/content.json'), J('data/resources.json'), J('data/deck.json'), J('data/reading.json'), J('data/writing.json'), J('data/listening.json?v=20261218t').catch(() => LISTEN)]);
       try { LAUDIO = await J('data/listening_audio.json'); } catch (e) { LAUDIO = {}; }
       CONTENT = c; RES = r; DECK = d; DECKIDS = new Set(d.map((x) => x.id)); READ = rd; WRITING = wr; LISTEN = ls;
       if (wr && window.cleanPrompt) ['task1', 'task2', 'gt'].forEach((k) => (wr[k] || []).forEach((t) => { if (t.q) t.q = cleanPrompt(t.q); }));
