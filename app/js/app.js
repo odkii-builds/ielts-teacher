@@ -766,8 +766,9 @@
     if (it.type === 'gap') card = dh('Вставь слово в пропуск') + '<div class="flash">' + tr + '<div class="exm">' + (answered ? hl(E.exOf(c)) + trLine(c) : esc(it.m.text)) + '</div></div>' + optsH(it.m);
     else if (it.type === 'ru2en') card = dh('Как это по-английски?') + '<div class="flash"><small>' + lab + '</small><div class="term" style="font-size:24px">' + esc(c.ru) + '</div>' + (answered ? '<div class="exm" style="font-size:16px">' + hl(E.exOf(c)) + trLine(c) + '</div>' : '') + '</div>' + optsH(it.m);
     else if (it.type === 'en2ru') card = dh('Выбери перевод') + '<div class="flash"><small>' + lab + '</small><div class="term">' + esc(c.t) + '</div><div class="exm" style="font-size:16px">' + hl(E.exOf(c)) + (answered ? trLine(c) : '') + '</div></div>' + optsH(it.m);
-    else card = dh('Впиши пропущенное слово') + '<div class="flash">' + tr + '<div class="exm">' + (answered ? hl(E.exOf(c)) + trLine(c) : esc(String(E.exOf(c)).replace(/\[\[[^\[\]]+\]\]/, '_____'))) + '</div>' + (!answered && it.h >= 2 ? '<div class="mut" style="letter-spacing:2px;margin-top:6px">' + esc(E.hintOf(c)) + '</div>' : '') + (answered && it.res !== 'ok' ? '<div class="mut" style="margin-top:4px">' + (it.res === 'near' ? 'Почти — опечатка' : 'Не совсем') + '</div>' : '') + '</div>' +
-      (it.res == null ? '<input id="dr_in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="слово" style="margin-top:10px">' : '');
+    else card = dh('Впиши пропущенное слово') + '<div class="flash">' + tr + '<div class="exm">' + (answered ? hl(E.exOf(c)) + trLine(c) : esc(String(E.exOf(c)).replace(/\[\[[^\[\]]+\]\]/, '_____'))) + '</div>' + (!answered && it.h >= 2 ? '<div class="mut" style="letter-spacing:2px;margin-top:6px">' + esc(E.hintOf(c)) + '</div>' : '') + '</div>' +
+      (it.res == null ? '<input id="dr_in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="слово" style="margin-top:10px">'
+        : '<input id="dr_in" readonly aria-label="Твой ответ" value="' + esc(it.answer || '') + '" style="margin-top:10px;border:2px solid ' + ({ ok: 'var(--ok)', near: 'var(--warn)', bad: '#dc2626' }[it.res]) + '"><div class="flash back enter" role="status"><div><strong style="font-size:22px">' + ({ ok: '✓ Верно', near: '✓ Почти — опечатка', bad: '✕ Неверно' }[it.res]) + '</strong>' + (it.res === 'ok' ? '' : '<div class="mut">Верный ответ</div>') + '<div><b>' + esc(E.form(c)) + '</b></div></div></div>');
     let act = '';
     if (answered) act = '<button class="btn p" id="dr_next">Дальше</button>';
     else {
@@ -777,7 +778,7 @@
     body.innerHTML = '<div class="drill enter">' + dtopH(d.i, d.q.length) + card + '<div style="margin-top:10px">' + act + '</div></div>';
     const fin = (ok) => { if (!ok) { d.bad[c.id] = true; if (!it.retry) d.q.push({ id: c.id, type: it.type, retry: true }); } };
     $$('.opt').forEach((b) => { b.onclick = () => { it.pick = +b.dataset.o; fin(it.pick === it.m.answer); drawDrill(); }; });
-    const ok = $('#dr_ok'); if (ok) { const go = () => { const v = $('#dr_in').value.trim(); if (!v) { toast('Впиши слово'); return; } it.res = E.typeCheck(c, v); fin(it.res !== 'bad'); drawDrill(); }; ok.onclick = go; $('#dr_in').onkeydown = (e) => { if (e.key === 'Enter') go(); }; }
+    const ok = $('#dr_ok'); if (ok) { const go = () => { const v = $('#dr_in').value.trim(); if (!v) { toast('Впиши слово'); return; } it.answer = v; it.res = E.typeCheck(c, v); fin(it.res !== 'bad'); drawDrill(); }; ok.onclick = go; $('#dr_in').onkeydown = (e) => { if (e.key === 'Enter') go(); }; }
     const ht = $('#dr_hint'); if (ht) ht.onclick = () => { const v = $('#dr_in') ? $('#dr_in').value : ''; it.h += 1; drawDrill(); if (v && $('#dr_in')) $('#dr_in').value = v; };
     const nx = $('#dr_next'); if (nx) nx.onclick = () => { c.rv = (c.rv || 0) + 1; d.i += 1; drawDrill(); };
     $('#dr_x').onclick = () => { cst.tab = 'learn'; cst.dr = null; viewCards(); };

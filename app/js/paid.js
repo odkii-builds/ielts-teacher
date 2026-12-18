@@ -756,15 +756,19 @@ window.Paid = (function () {
     const fall = nyFall(0);
     const seg = [[0,30,45,52,90,33],[90,33,135,54,180,34],[180,34,225,53,270,33],[270,33,315,52,360,31]];
     const col = ['#EF4444','#FBBF24','#22C55E','#3B82F6'];
-    let lights = '', n = 0;
-    seg.forEach(([x0,y0,cx,cy,x1,y1]) => [.17,.34,.5,.66,.83].forEach((t) => {
-      const x = ((1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1).toFixed(1), y = ((1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1 + 3).toFixed(1), c = col[n % 4];
-      lights += '<g class="ny-l" style="animation-delay:' + (-(n % 4) * .6) + 's"><circle cx="' + x + '" cy="' + y + '" r="6" fill="' + c + '" opacity=".25"/><circle cx="' + x + '" cy="' + y + '" r="3.2" fill="' + c + '"/></g>'; n++;
-    }));
+    let lights = '', n = 0, wire = 'M0 30';
+    for (let k = 0; k < 4; k++) seg.forEach(([x0,y0,cx,cy,x1,y1]) => {
+      const o = k * 360; wire += 'Q' + (cx + o) + ' ' + cy + ' ' + (x1 + o) + ' ' + y1;
+      [.17,.34,.5,.66,.83].forEach((t) => {
+        const x = ((1-t)*(1-t)*(x0+o) + 2*(1-t)*t*(cx+o) + t*t*(x1+o)).toFixed(1), y = ((1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1 + 3).toFixed(1), c = col[n % 4];
+        lights += '<g class="ny-l" style="animation-delay:' + (-(n % 4) * .6) + 's"><circle cx="' + x + '" cy="' + y + '" r="6" fill="' + c + '" opacity=".25"/><circle cx="' + x + '" cy="' + y + '" r="3.2" fill="' + c + '"/></g>'; n++;
+      });
+    });
     const bauble = (x, top, len, c) => '<path d="M' + x + ' 0V' + (top + len) + '" stroke="rgba(255,255,255,.55)" stroke-width="1"/><rect x="' + (x - 2.5) + '" y="' + (top + len - 2) + '" width="5" height="4" rx="1" fill="#D4D4D8"/><circle cx="' + x + '" cy="' + (top + len + 9) + '" r="8" fill="' + c + '"/><circle cx="' + (x - 3) + '" cy="' + (top + len + 6) + '" r="2.2" fill="#fff" opacity=".55"/>';
     return '<span class="ny-fall" aria-hidden="true">' + fall + '</span>' +
-      '<svg class="ny-garland" viewBox="0 0 360 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><path d="M0 33Q45 55 90 36Q135 57 180 37Q225 56 270 36Q315 55 360 34" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>' +
-      bauble(292, 43, 18, '#EC4899') + bauble(318, 42, 34, '#FBBF24') + bauble(342, 39, 12, '#7DD3FC') + lights + '</svg>' +
+      '<svg class="ny-garland" viewBox="0 0 1440 120" preserveAspectRatio="xMinYMin slice" aria-hidden="true"><path d="' + wire + '" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>' + lights + '</svg>' +
+      '<svg class="ny-garland" viewBox="0 0 360 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true">' +
+      bauble(292, 43, 18, '#EC4899') + bauble(318, 42, 34, '#FBBF24') + bauble(342, 39, 12, '#7DD3FC') + '</svg>' +
       NY_SNOW;
   }
   // Новогодняя акция: одни правила для большого баннера на «Сегодня» и маленького в ротации на разделах. Крестика нет.
