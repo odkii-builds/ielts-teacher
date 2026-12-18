@@ -1337,7 +1337,7 @@
     });
     if (done) {
       const raw = items.filter(ok).length; const full = !pn;
-      h += readingRing(raw, items.length, full ? E.rawToBand('listening', raw) : null) + (full ? '' : '<div class="mut" style="text-align:center;margin-top:-6px">Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.</div>') + ResultShare.panel() + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L', p, key) : '')) + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      h += readingRing(raw, items.length, full ? E.rawToBand('listening', raw) : null) + (full ? '' : '<div class="mut" style="text-align:center;margin-top:-6px">Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.</div>') + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '')) + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
       const words = E.listeningWords(parts, DECK);
       if (words.length) {
         h += '<section class="card stack rwords"><h3>Слова из записи</h3>' + words.map(w => '<div><b>' + esc(w.text) + '</b> · ' + esc(w.ru) + '</div>').join('') + '<button class="btn" id="ldrill">Закрепить слова</button></section>';
