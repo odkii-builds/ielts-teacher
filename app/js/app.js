@@ -162,6 +162,7 @@
     const bootEl = document.getElementById('boot'); if (bootEl && !bootEl.classList.contains('out')) { bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 600); animate = true; v.classList.add('first'); }
     if (animate !== false) { void v.offsetWidth; v.classList.add('enter'); }
     const ai = v.querySelector('[data-ai]'); if (ai) ai.onclick = () => importSheet(P(), 't2', '');
+    window.Paid?.nyStrip?.(v);
     if (window.Next) Next.after(v);
     backBottom(v);
   }

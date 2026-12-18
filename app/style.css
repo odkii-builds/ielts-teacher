@@ -309,5 +309,11 @@ mark.hl .proof-line,mark.pen .proof-line,mark.hl .proof-word,mark.pen .proof-wor
 .ny-l{animation:nyTw 2.4s ease-in-out infinite}
 @keyframes nyFall{from{transform:translate(0,-10px)}to{transform:translate(-18px,230px)}}
 @keyframes nyTw{50%{opacity:.35}}
-@media(prefers-color-scheme:dark){.ny-sale{box-shadow:0 0 0 1px rgba(255,255,255,.08)}.ny-snow{fill:#e8eefc}.ny-snow .ny-snow2{fill:#b9c9ee}}
+.ny-strip{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:6px;border-radius:16px;padding:20px 4px 10px 14px;margin:0 0 14px;background:radial-gradient(ellipse at 100% 100%,rgba(236,72,153,.35) 0,transparent 60%),linear-gradient(160deg,#0a1b5c 0,#0b2a9e 55%,#0045fd 100%);color:#fff;font-family:Inter,-apple-system,system-ui,sans-serif;box-shadow:0 8px 22px -14px rgba(0,69,253,.6)}
+.ny-strip .ny-snow{height:16px}
+.ny-st{flex:1;min-width:0;font-size:13.5px;line-height:1.2;font-weight:600;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ny-st em{font-style:normal;font-weight:800;color:#ff9ccc}
+.ny-sgo{flex:none;border:0;background:#fff;color:#0045fd;border-radius:999px;font:700 13px/1 Inter,system-ui,sans-serif;padding:9px 12px;margin:0}
+.ny-strip .ny-x{position:static;flex:none;width:26px;height:30px;padding:0;color:rgba(255,255,255,.75);font-size:20px}
+@media(prefers-color-scheme:dark){.ny-sale,.ny-strip{box-shadow:0 0 0 1px rgba(255,255,255,.08)}.ny-snow{fill:#e8eefc}.ny-snow .ny-snow2{fill:#b9c9ee}}
 @media(prefers-reduced-motion:reduce){.ny-fall i{animation:none;transform:translateY(var(--y))}.ny-l{animation:none}}

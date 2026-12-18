@@ -126,7 +126,7 @@ window.Paid = (function () {
     '.pd-ref{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font-size:14.5px;text-align:center}' +
     '.pd-term{display:inline-flex;gap:4px;margin:6px 0 2px;padding:3px;border-radius:999px;background:rgba(127,127,127,.14)}.pd-term i{font-style:normal;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}.pd-term i.on{background:#2563eb;color:#fff}' +
     '.pd-rb b,.pd-rb .s{display:block;max-width:calc(100% - 64px)}.pd-rb .pd-stk{position:absolute;right:16px;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:44px;line-height:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}' +
-    '.pd-ban.pd-rb-friend{background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#a3e635 140%)}.pd-ban.pd-rb-club{background:linear-gradient(110deg,#0045fd,#3d9bff 55%,#ff5fa2 140%)}.pd-ban.pd-rb-tg{background:linear-gradient(120deg,#0369a1,#0ea5e9 60%,#67e8f9 140%)}.pd-ban.pd-rb-renew{background:linear-gradient(120deg,#9a3412,#f97316 60%,#fbbf24 140%)}' +
+    '.pd-ban.pd-rb-ny{background:radial-gradient(ellipse at 100% 100%,rgba(236,72,153,.4) 0,transparent 60%),linear-gradient(160deg,#0a1b5c 0,#0b2a9e 55%,#0045fd 100%)}.pd-ban.pd-rb-friend{background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#a3e635 140%)}.pd-ban.pd-rb-club{background:linear-gradient(110deg,#0045fd,#3d9bff 55%,#ff5fa2 140%)}.pd-ban.pd-rb-tg{background:linear-gradient(120deg,#0369a1,#0ea5e9 60%,#67e8f9 140%)}.pd-ban.pd-rb-renew{background:linear-gradient(120deg,#9a3412,#f97316 60%,#fbbf24 140%)}' +
     '.pd-trial{display:block;width:100%;margin:10px 0 0;padding:13px 16px;border-radius:16px;border:1.5px dashed rgba(139,92,246,.7);background:rgba(124,58,237,.12);color:#8b5cf6;font-weight:800;font-size:15.5px;text-align:center;cursor:pointer}' +
     '.pd-tr{text-align:center}.pd-tr .pd-tr-b{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.04em;padding:5px 12px;border-radius:999px;color:#fff;background:linear-gradient(120deg,#1d4ed8,#7c3aed)}.pd-tr h2{font-size:28px;line-height:1.15;margin:14px 0 6px}.pd-tr .pd-tr-s{font-size:16px;color:#16a34a;font-weight:700;margin:0 0 18px}' +
     '.pd-steps{position:relative;text-align:left;margin:0 0 18px;padding:4px 0 4px 6px}.pd-step{position:relative;display:flex;gap:14px;padding:0 0 16px}.pd-step:last-child{padding:0}.pd-step i{flex:0 0 30px;width:30px;height:30px;box-sizing:border-box;border-radius:50%;background:#ede9fe;color:#6d28d9;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px;line-height:1;padding:0;text-align:center;font-variant-numeric:tabular-nums;z-index:1}.pd-step.on i{background:linear-gradient(120deg,#2563eb,#7c3aed);color:#fff}.pd-step:not(:last-child):before{content:"";position:absolute;left:14px;top:30px;bottom:0;width:2px;background:#e9e5fb}.pd-step b{display:block;font-size:15.5px}.pd-step span{display:block;font-size:14px;color:var(--mut,#6b7280);margin-top:2px}' +
@@ -192,7 +192,12 @@ window.Paid = (function () {
   }
   // ---------- Один баннер на «Сегодня»: при каждом новом входе в приложение — следующий по очереди ----------
   // У каждого свой цвет и наклейка справа, размер как у обычного баннера. Закрыть нельзя — просто меняются.
-  let ROT_I = 0; try { ROT_I = (Number(localStorage.getItem('ielts_rot')) || 0) + 1; localStorage.setItem('ielts_rot', String(ROT_I)); } catch (e) { /* ignore */ }
+  let ROT_I = 0;
+  const rotNext = () => { try { ROT_I = (Number(localStorage.getItem('ielts_rot')) || 0) + 1; localStorage.setItem('ielts_rot', String(ROT_I)); } catch (e) { ROT_I++; } };
+  rotNext();
+  // Кто сидит в приложении, не выходя, тоже видит новые баннеры: после перехода между экранами «Сегодня» покажет следующий
+  let rotMoved = false;
+  if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', () => { rotMoved = true; });
   // Новый сервер (с тарифом на 3 месяца, другом и напоминаниями) — иначе эти функции не показываем
   const srvNew = () => offer().plans.some((p) => p.sku === 'prem3');
   // Состояние клуба для плашки и окна клуба (club-state.js): участник, до набора, набор открыт, мест нет
@@ -211,6 +216,7 @@ window.Paid = (function () {
     const q = [], left = ent.premium_until ? (Date.parse(ent.premium_until) - Date.now()) / DAY : 0;
     if (srvNew() && ent.prem && !ent.club && !ent.trial && left > 0 && left <= 5) return [['renew', 'Premium скоро закончится', '3 месяца — выгоднее, чем каждый месяц', '⏳']]; // важнее остального
     { const st = clubInfo(); if (st && st.k === 'open' && Date.now() < ClubState.OPEN_AT + 2 * DAY) return [['club', st.title, st.sub, '👥']]; if (st && st.k !== 'member') q.push(['club', st.title, st.sub, '👥']); }
+    if (nyNow()) { const ny = nyNow(); q.push(['ny', '−' + (Number(ny.pct) || 30) + '% на Premium', 'Новогодняя скидка до ' + nyDate(ny), '🎄']); }
     if (trialOk()) q.push(['trial', '7 дней Premium бесплатно', 'Все тесты и разбор эссе. Без карты', '✨']);
     if (srvNew()) q.push(['friend', '+7 дней Premium за друга', 'Дни получите оба', '🎁']);
     if (srvNew()) q.push(['tg', 'Напоминания в Telegram', 'Раз в день, если не занимался', '🔔']);
@@ -218,11 +224,12 @@ window.Paid = (function () {
     return q;
   }
   function rotBanner() {
+    if (rotMoved) { rotMoved = false; rotNext(); }
     const q = rotQueue(), x = q[ROT_I % q.length];
     if (!x || x[0] === 'review') return '';
     return '<button class="pd-ban pd-rb pd-rb-' + x[0] + '" data-pdb="today" data-rot="' + x[0] + '"><b>' + esc(x[1]) + '</b><span class="s">' + esc(x[2]) + '</span><span class="pd-stk" aria-hidden="true">' + x[3] + '</span></button>';
   }
-  function rotGo(k) { ev('ban_' + k); if (k === 'trial') trialScreen(); else if (k === 'renew') paywall('prem3'); else if (k === 'friend') refSheet(); else if (k === 'tg') tgOpen(); else if (k === 'club' && window.Next && Next.clubSheet) Next.clubSheet(); }
+  function rotGo(k) { ev('ban_' + k); if (k === 'ny') paywall('prem'); else if (k === 'trial') trialScreen(); else if (k === 'renew') paywall('prem3'); else if (k === 'friend') refSheet(); else if (k === 'tg') tgOpen(); else if (k === 'club' && window.Next && Next.clubSheet) Next.clubSheet(); }
   const plural5 = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'разбор' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'разбора' : 'разборов');
   function bindBanner() { const b = document.querySelector('[data-pdb]'); if (!b) return; if (phase() === 'launch') startTick();
     if (b.dataset.rot) { b.onclick = () => rotGo(b.dataset.rot); return; }
@@ -727,9 +734,11 @@ window.Paid = (function () {
   function nyPrice(k) {
     return planOf(k).why === 'ny' && price(k) === planOf(k).price;
   }
+  const NY_SNOW = '<svg class="ny-snow" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path class="ny-snow2" d="M0 0H360V30C350 38 336 40 322 34C306 27 296 38 276 37C256 36 248 25 228 28C208 31 198 41 176 38C156 35 146 27 126 30C106 33 98 42 76 39C56 36 48 27 30 30C18 32 8 38 0 35Z"/><path d="M0 0H360V22C352 31 338 35 324 29C310 22 298 31 280 30C262 29 254 18 234 21C214 24 204 34 182 31C162 28 154 17 132 20C112 23 104 33 84 32C64 31 56 20 38 22C24 24 12 31 0 27Z"/><g class="ny-glint"><circle cx="58" cy="14" r="1.3"/><circle cx="150" cy="10" r="1"/><circle cx="214" cy="15" r="1.3"/><circle cx="300" cy="12" r="1"/></g></svg>';
+  const NY_FLAKES = [[6,0,7,3],[15,-3,9,4],[24,-5,6,2],[33,-1,8,3],[44,-6,10,5],[52,-2,7,2],[61,-4,8,3],[70,-7,9,4],[78,-1,6,2],[87,-5,8,3],[95,-3,7,4],[40,-8,11,2],[66,-9,10,3],[11,-8,8,2]];
+  const nyFall = (h) => NY_FLAKES.map(([x,d,t,r],i) => '<i style="left:' + x + '%;width:' + r + 'px;height:' + r + 'px;animation-duration:' + t + 's;animation-delay:' + d + 's;--y:' + (h ? 14 + i * 37 % h : 60 + i * 37 % 130) + 'px"></i>').join('');
   function nyArt() {
-    const flakes = [[6,0,7,3],[15,-3,9,4],[24,-5,6,2],[33,-1,8,3],[44,-6,10,5],[52,-2,7,2],[61,-4,8,3],[70,-7,9,4],[78,-1,6,2],[87,-5,8,3],[95,-3,7,4],[40,-8,11,2],[66,-9,10,3],[11,-8,8,2]];
-    const fall = flakes.map(([x,d,t,r],i) => '<i style="left:' + x + '%;width:' + r + 'px;height:' + r + 'px;animation-duration:' + t + 's;animation-delay:' + d + 's;--y:' + (60 + i * 37 % 130) + 'px"></i>').join('');
+    const fall = nyFall(0);
     const seg = [[0,30,45,52,90,33],[90,33,135,54,180,34],[180,34,225,53,270,33],[270,33,315,52,360,31]];
     const col = ['#EC4899','#FBBF24','#7DD3FC','#FFFFFF','#34D399'];
     let lights = '', n = 0;
@@ -741,22 +750,45 @@ window.Paid = (function () {
     return '<div class="ny-fall" aria-hidden="true">' + fall + '</div>' +
       '<svg class="ny-garland" viewBox="0 0 360 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><path d="M0 33Q45 55 90 36Q135 57 180 37Q225 56 270 36Q315 55 360 34" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>' +
       bauble(292, 43, 18, '#EC4899') + bauble(318, 42, 34, '#FBBF24') + bauble(342, 39, 12, '#7DD3FC') + lights + '</svg>' +
-      '<svg class="ny-snow" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path class="ny-snow2" d="M0 0H360V30C350 38 336 40 322 34C306 27 296 38 276 37C256 36 248 25 228 28C208 31 198 41 176 38C156 35 146 27 126 30C106 33 98 42 76 39C56 36 48 27 30 30C18 32 8 38 0 35Z"/><path d="M0 0H360V22C352 31 338 35 324 29C310 22 298 31 280 30C262 29 254 18 234 21C214 24 204 34 182 31C162 28 154 17 132 20C112 23 104 33 84 32C64 31 56 20 38 22C24 24 12 31 0 27Z"/><g class="ny-glint"><circle cx="58" cy="14" r="1.3"/><circle cx="150" cy="10" r="1"/><circle cx="214" cy="15" r="1.3"/><circle cx="300" cy="12" r="1"/></g></svg>';
+      NY_SNOW;
+  }
+  // Новогодняя акция: одни правила для большого баннера, полоски на экранах и пункта в ротации
+  const nyHidden = () => { try { return Number(localStorage.getItem('nyHide')) > Date.now(); } catch (e) { return false; } };
+  const nyNow = () => { const ny = offer().ny; return ny && ny.on === true && !ent.prem && !(ent.club > 0) && Date.now() < Date.parse(ny.until) && !nyHidden() ? ny : null; };
+  const nyDate = (ny) => new Date(ny.until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
+  function nyHideAll() {
+    try { localStorage.setItem('nyHide', String(Date.now() + 86400000)); } catch (e) { /* ignore */ }
+    document.querySelectorAll('.ny-strip,.ny-sale,[data-rot="ny"]').forEach((e) => e.remove());
+  }
+  // Компактная полоска сверху на списках разделов (не внутри теста и не на результате)
+  const NY_TABS = /^#(listening|writing|cards|reading|lib\/[LRW])$/;
+  function nyStrip(v) {
+    if (!v) return;
+    const hash = location.hash || '';
+    if (!NY_TABS.test(hash) || nyHidden()) return;
+    const draw = () => {
+      const tabs = document.getElementById('tabs');
+      if (location.hash !== hash || !v.isConnected || !tabs || tabs.hidden || v.querySelector('.ny-strip') || document.body.classList.contains('drilling')) return;
+      const ny = nyNow(); if (!ny) return;
+      const el = document.createElement('div'); el.className = 'ny-strip';
+      el.innerHTML = '<div class="ny-fall" aria-hidden="true">' + nyFall(40) + '</div>' + NY_SNOW +
+        '<span class="ny-st"><em>−' + (Number(ny.pct) || 30) + '%</em> на Premium до ' + esc(nyDate(ny)) + '</span><button class="ny-sgo">Забрать</button><button class="ny-x" aria-label="Скрыть на сутки">×</button>';
+      el.querySelector('.ny-x').onclick = nyHideAll;
+      el.querySelector('.ny-sgo').onclick = () => { ev('ban_ny_strip'); paywall('prem'); };
+      const h = v.querySelector('.head'); if (h) h.after(el); else v.prepend(el);
+    };
+    draw();
+    Promise.all([fresh(), loadOffer()]).then(draw).catch(() => {});
   }
   async function nyBanner(slot) {
-    if (!slot) return;
-    try { if (Number(localStorage.getItem('nyHide')) > Date.now()) return; } catch {}
+    if (!slot || nyHidden()) return;
     await Promise.all([fresh(), loadOffer()]);
-    const ny = offer().ny;
-    if (!slot.isConnected || !ny?.on || ent.prem || ent.club > 0 || Date.now() >= Date.parse(ny.until)) return;
-    const date = new Date(ny.until).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});
+    const ny = nyNow();
+    if (!slot.isConnected || !ny) return;
     slot.innerHTML = '<section class="ny-sale">' + nyArt() + '<button class="ny-x" aria-label="Скрыть на сутки">×</button>' +
-      '<strong><em>−' + (Number(ny.pct) || 30) + '%</em> на Premium</strong><span>Новогодняя скидка до ' + esc(date) + '</span><button class="ny-go">Забрать скидку</button></section>';
+      '<strong><em>−' + (Number(ny.pct) || 30) + '%</em> на Premium</strong><span>Новогодняя скидка до ' + esc(nyDate(ny)) + '</span><button class="ny-go">Забрать скидку</button></section>';
     const close = slot.querySelector('.ny-x'), buy = slot.querySelector('.ny-go');
-    close.onclick = () => {
-      slot.replaceChildren();
-      try { localStorage.setItem('nyHide',String(Date.now()+86400000)); } catch {}
-    };
+    close.onclick = nyHideAll;
     buy.onclick = () => paywall('prem');
     const remaining = Date.parse(ny.until)-Date.now();
     if (remaining < 2147483647) setTimeout(()=>slot.replaceChildren(),remaining);
@@ -988,7 +1020,7 @@ window.Paid = (function () {
   }
 
   return {
-    enabled, preview: PREVIEW, nyBanner, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
+    enabled, preview: PREVIEW, nyBanner, nyStrip, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
     init(h) {
       H = { ...h, openSheet(html, mount) {
         h.openSheet(html, el => {
