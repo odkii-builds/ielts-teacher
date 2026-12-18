@@ -455,6 +455,7 @@
     const rr = new Map(); cards.forEach((c) => rr.set(c.id, rnd()));
     const ok = cards.filter((c) => touched(c) || (fromRead(c) && isWord(c))).sort((a, b) => ((fromRead(b) ? 1 : 0) - (fromRead(a) ? 1 : 0)) || ((a.ls === today ? 1 : 0) - (b.ls === today ? 1 : 0)) || String(a.ls || '').localeCompare(String(b.ls || '')) || (a.lv || 0) - (b.lv || 0) || rr.get(a.id) - rr.get(b.id));
     const recallable = c => c.mastered && c.ru && c.ru.trim();
+    if (mode === 'rev') return shuffled(cards.filter((c) => c.ru && c.ru.trim() && c.t).slice(0, Math.min(max ?? 10, 10)), rnd).map((c) => ({ id: c.id, type: 'recall' }));
     if (mode === 'recall') return shuffled(ok.filter(recallable).slice(0, Math.min(max ?? 10, 10)), rnd).map(c => ({ id: c.id, type: 'recall' }));
     const pick = ok.slice(0, max);
     if (mode === 'gap') return shuffled(pick, rnd).map((c) => ({ id: c.id, type: 'gap' }));

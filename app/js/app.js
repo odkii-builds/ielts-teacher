@@ -660,7 +660,8 @@
       if (!d.done) {
         d.done = true;
         if (d.q.some(item => item.type === 'recall')) window.Paid?.ev('drill_recall_done');
-        const t0 = today(); d.ids.forEach((id) => { const c = p.cards.find((x) => x.id === id); if (!c) return; c.fs = c.fs || t0; c.ls = t0; c.lv = d.bad[id] ? Math.max(0, (c.lv || 0) - 1) : Math.min(5, (c.lv || 0) + 1); }); save(); }
+        const t0 = today(); d.ids.forEach((id) => { const c = p.cards.find((x) => x.id === id); if (!c) return; c.fs = c.fs || t0; c.ls = t0; c.lv = d.bad[id] ? Math.max(0, (c.lv || 0) - 1) : Math.min(5, (c.lv || 0) + 1);
+          if (cst.dmode === 'rev' && !d.bad[id] && !c.mastered) E.master(c, t0); }); save(); }
       const weak = d.ids.filter((id) => d.bad[id]).map((id) => p.cards.find((x) => x.id === id)).filter(Boolean);
       body.innerHTML = '<div class="card enter" style="text-align:center;padding:22px 16px"><div class="big">' + (weak.length ? '👍' : '🎉') + '</div><div style="font-weight:600;margin:6px 0">Верно с первого раза: ' + (d.ids.length - weak.length) + ' из ' + d.ids.length + '</div>' +
         (weak.length ? '<div class="mut" style="margin:6px 0 4px">Эти слова ещё стоит повторить:</div><div class="stack" style="text-align:left">' + weak.map((c) => '<div class="card" style="padding:10px 12px"><b>' + esc(c.t) + '</b> — ' + esc(c.ru) + '</div>').join('') + '</div>' : '<div class="mut">Уровень слов повышен.</div>') +
@@ -1730,7 +1731,7 @@
     list.forEach((w) => { if (wordKnown(w.t)) return; addWordCard(p, w.t, w.ru, w.ex); n++; });
     if (n) { sess = null; save(); } return n;
   }
-  const drillWords = (ids) => { cst.only = ids.slice(); cst.tab = 'drill'; cst.dmode = 'mix'; cst.dr = null; if (location.hash === '#cards') route(); else location.hash = '#cards'; };
+  const drillWords = (ids) => { cst.only = ids.slice(); cst.tab = 'drill'; cst.dmode = 'rev'; cst.dr = null; if (location.hash === '#cards') route(); else location.hash = '#cards'; };
   window.Ctx = { drillWords, wordKnown, wordTr, writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
   if (window.Next && Next.more.length) MORE.splice(MORE.length - 1, 0, ...Next.more);
   init();
