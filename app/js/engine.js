@@ -758,12 +758,31 @@
       sec('Listening', p && p.listens, (r) => typeof r.band === 'number' ? r.band : (r.band === null || r.total !== 40 ? null : rawToBand('listening', r.raw))),
     ].filter(Boolean);
   }
+  function listeningWords(parts, deck) {
+    const terms = new Map();
+    for (const card of deck) {
+      const term = card.t.toLowerCase();
+      if (!terms.has(term) || card.cef > (terms.get(term).cef || '')) terms.set(term, card);
+    }
+    const candidates = new Map();
+    for (const part of parts) {
+      for (const [speaker, ctx] of part.script || []) {
+        if (speaker === '_' || speaker === 'N') continue;
+        for (const text of ctx.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || []) {
+          const card = terms.get(text);
+          if (!card || !card.ru || candidates.has(text)) continue;
+          candidates.set(text, { text, ctx, ru: card.ru, level: card.cef || 'B1' });
+        }
+      }
+    }
+    return [...candidates.values()].sort((a, b) => b.level.localeCompare(a.level) || b.text.length - a.text.length).slice(0, 8);
+  }
   // Слова, выделенные в тексте чтения (без повторов), для блока «Слова из текста»
   function readWords(marks, src) {
     const seen = {}; const out = [];
     (marks || []).forEach((m) => { if (!m || m.src !== src || !m.text) return; const k = String(m.text).toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(m); });
     return out;
   }
-  const api = { readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  const api = { listeningWords, readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

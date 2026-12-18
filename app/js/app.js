@@ -1147,6 +1147,52 @@
     } catch (e) { return ''; }
   }
   function bindResultOffer() { const b = $('#rofferbtn'); if (b) b.onclick = () => { if (Paid.canTrial()) Paid.openTrial('result'); else Paid.openPremium(); }; }
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const NUMW = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'], TENW = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const numWords = (n) => n < 20 ? NUMW[n] : n < 100 ? TENW[Math.floor(n / 10)] + (n % 10 ? '-' + NUMW[n % 10] : '') : '';
+  // Строки текста записи с подсветкой ответов: ответы идут по порядку вопросов, ищем каждый дальше предыдущего
+  function ansRows(pt) {
+    const lines = pt.script || [], its = [];
+    (pt.groups || []).forEach((g) => (g.items || []).forEach((it) => its.push(it)));
+    its.sort((x, y) => x.n - y.n);
+    const marks = lines.map(() => []); let li = 0, ci = 0;
+    const isW = (c) => /[A-Za-z0-9]/.test(c || '');
+    const find = (low, v, from) => { let i = low.indexOf(v, from); while (i >= 0 && (isW(low[i - 1]) || isW(low[i + v.length]))) i = low.indexOf(v, i + 1); return i; };
+    for (const it of its) {
+      const alts = (Array.isArray(it.a) ? it.a : [it.a]).map((x) => String(x == null ? '' : x).trim()).filter((x) => x.length > 1 || /\d/.test(x));
+      if (!alts.length) continue;
+      const vars = []; alts.forEach((a) => { vars.push(a.toLowerCase()); if (/^\d{1,2}$/.test(a)) vars.push(numWords(+a)); });
+      let hit = null;
+      for (let l = li; l < lines.length && !hit; l++) {
+        if (lines[l][0] === '_') continue;
+        const low = String(lines[l][1]).toLowerCase(), from = l === li ? ci : 0;
+        for (const v of vars) { const i = v ? find(low, v, from) : -1; if (i >= 0 && (!hit || i < hit.s)) hit = { l, s: i, e: i + v.length, n: it.n }; }
+      }
+      if (hit) { marks[hit.l].push(hit); li = hit.l; ci = hit.e; }
+    }
+    return lines.map(([speaker, text], line) => {
+      if (speaker === '_') return '';
+      const t = String(text); let out = '', pos = 0;
+      marks[line].sort((x, y) => x.s - y.s).forEach((m) => { out += esc(t.slice(pos, m.s)) + '<mark class="ans">' + esc(t.slice(m.s, m.e)) + '<sup>' + m.n + '</sup></mark>'; pos = m.e; });
+      return '<p data-lline="' + pt.n + '-' + line + '"><b>' + esc(speaker) + '</b> <span>' + out + esc(t.slice(pos)) + '</span></p>';
+    }).join('');
+  }
+  function transcriptBlock(parts, id) {
+    const have = parts.filter((pt) => (pt.script || []).length);
+    const rowsOf = (pt) => ansRows(pt);
+    const gated = !!(window.Paid && Paid.enabled && !(Paid.isPrem && Paid.isPrem()));
+    if (!gated && !have.length) return '';
+    if (gated) {
+      return '<button class="txpeek" data-txlock="1"><span class="txpeek-t" aria-hidden="true"><i>Good morning, you have reached the accommodation office.</i><i>Could I take your name and student number, please?</i><i>Of course, the room is on the second floor of the east wing.</i></span><span class="txpeek-o"><span class="txic">' + LOCK + '</span><b>Тексты записи</b><span class="mut">Читай, что сказано в записи, и находи свои ошибки</span><span class="txgo">Открыть с Premium</span></span></button>';
+    }
+    return '<div class="list txs" id="ltx" style="margin-top:14px"><div class="task" style="grid-template-columns:1fr"><div><button class="tbody" aria-expanded="false"><div class="ttl">' + CHEV + 'Тексты записи</div><div class="tmeta">Все ' + have.length + ' части, нажми на нужную</div></button><div class="more"><div>' +
+      have.map((pt) => '<div class="task txp" style="grid-template-columns:1fr;padding:12px 0 4px"><div><button class="tbody" aria-expanded="false"><div class="ttl">' + CHEV + esc(/^Part\s*\d/i.test(pt.title || '') ? pt.title : 'Part ' + pt.n + ' · ' + (pt.title || '')) + '</div></button><div class="more"><div><div class="rtext" data-listen-source="' + esc(id) + '">' + rowsOf(pt) + '</div></div></div></div></div>').join('') + '</div></div></div></div></div>';
+  }
+  function bindTranscripts() {
+    $$('[data-txlock]').forEach((b) => { b.onclick = () => { if (window.Paid && Paid.openPremium) Paid.openPremium('LT'); }; });
+    $$('#ltx .task').forEach((el) => { const b = el.querySelector(':scope > div > .tbody'); if (!b) return; b.onclick = () => { el.classList.toggle('open'); b.setAttribute('aria-expanded', el.classList.contains('open')); }; });
+  }
   function readingRing(raw, total, band) {
     const R = 76, C2 = Math.round(2 * Math.PI * R * 100) / 100, off = window.ResultOffer ? ResultOffer.ringOffset(raw, total, C2) : C2;
     return '<div class="rring"><svg viewBox="0 0 170 170" width="170" height="170" aria-hidden="true"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s2)" stroke-width="10"/><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C2 + '" stroke-dashoffset="' + off + '" transform="rotate(-90 85 85)"/></svg>' +
@@ -1291,11 +1337,31 @@
     });
     if (done) {
       const raw = items.filter(ok).length; const full = !pn;
-      h += '<div class="card" style="margin-top:18px;text-align:center"><div class="big">' + raw + ' / ' + items.length + '</div><div class="mut">' + (full ? '≈ band ' + E.rawToBand('listening', raw) + ' (приблизительно, по шкале Academic/General)' : 'Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.') + '</div></div>' + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '')) + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      h += readingRing(raw, items.length, full ? E.rawToBand('listening', raw) : null) + (full ? '' : '<div class="mut" style="text-align:center;margin-top:-6px">Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.</div>') + ResultShare.panel() + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L', p, key) : '')) + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      const words = E.listeningWords(parts, DECK);
+      if (words.length) {
+        h += '<section class="card stack rwords"><h3>Слова из записи</h3>' + words.map(w => '<div><b>' + esc(w.text) + '</b> · ' + esc(w.ru) + '</div>').join('') + '<button class="btn" id="ldrill">Закрепить слова</button></section>';
+      }
+      h += transcriptBlock(parts, id);
       h += resultOffer('L');
     } else h += '<div style="margin-top:18px"><button class="btn p" id="lsub">Сдать</button></div>';
     paint(h, !LS.painted); LS.painted = true; if (window.Paid && Paid.wowBind) Paid.wowBind();
     if (done) bindResultOffer();
+    if (done) bindTranscripts();
+    const drill = $('#ldrill');
+    if (drill) drill.onclick = async () => {
+      drill.disabled = true;
+      const ids = [];
+      try {
+        for (const w of E.listeningWords(parts, DECK)) {
+          if (!drill.isConnected) return;
+          const added = await addFromReading(w.text, w.ctx, id, w.ru);
+          const cid = added === 'dup' ? p.cards.find(c => c.t?.toLowerCase() === w.text && (c.rd || c.seen))?.id : added;
+          if (cid) ids.push(cid);
+        }
+        if (drill.isConnected && ids.length) drillWords(ids);
+      } finally { drill.disabled = false; }
+    };
     bindQ(ans);
     const refresh = () => {
       $$('[data-lp]').forEach((b) => {

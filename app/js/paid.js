@@ -717,17 +717,21 @@ window.Paid = (function () {
     });
   }
   async function premium(sec) {
-    const any = !/^[LRW]$/.test(sec || ''); sec = any ? 'R' : sec; ev(any ? 'prem_sheet_any' : 'prem_sheet_' + sec);
+    const tx = sec === 'LT', any = !tx && !/^[LRW]$/.test(sec || ''); sec = tx ? 'L' : any ? 'R' : sec; ev(tx ? 'prem_sheet_tx' : any ? 'prem_sheet_any' : 'prem_sheet_' + sec);
     await Promise.all([fresh(true), loadOffer()]);
     if (ent.prem) return premiumActive(sec);
-    const pts = [
+    const pts = tx ? [
+      ['M5 5h14v14H5zM8 9h8m-8 4h5', 'Тексты всех записей', 'Читай, что сказано, ответы подсвечены'],
+      ['M4 19h16M6 15v-4m6 4V5m6 10V8', 'Все тесты аудирования', 'Открыты сразу, без ожидания'],
+      ['m4 16 6-6 4 3 6-8m-5 0h5v5', 'Новые тесты каждую неделю', 'В день выхода']
+    ] : [
       ['M4 19h16M6 15v-4m6 4V5m6 10V8', 'Чтение, аудирование и письмо', 'Все тесты открыты, не нужно ждать неделю'],
       ['M5 5h14v14H5zM8 9h8m-8 4h5', '3 полных разбора эссе в день', 'Band по 4 критериям и твой текст на Band 7'],
       ['m4 16 6-6 4 3 6-8m-5 0h5v5', 'Новые тесты каждую неделю', 'Попадают к тебе сразу, в день выхода']
     ];
-    H.openSheet('<div class="pd-prem-h"><span>✦ Premium</span><h2>' + esc(any ? 'Все тесты и разборы — сразу' : PREM_HEAD[sec]) + '</h2><p class="mut">Бесплатно — один новый тест в неделю. С Premium открыто всё, плюс разборы эссе.</p></div>' +
+    H.openSheet('<div class="pd-prem-h"><span>✦ Premium</span><h2>' + esc(tx ? 'Читай, что звучит в записи' : any ? 'Все тесты и разборы — сразу' : PREM_HEAD[sec]) + '</h2><p class="mut">' + (tx ? 'Тексты записей и все тесты — с Premium.' : 'Бесплатно — один новый тест в неделю. С Premium открыто всё, плюс разборы эссе.') + '</p></div>' +
       '<div class="pd-card review-features">' + pts.map(([path, t, d]) => '<div class="pd-feat"><span class="review-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></span><div class="g"><b>' + t + '</b><span class="d">' + d + '</span></div></div>').join('') + '</div>' +
-      (nyPrice('prem') ? '<div><s>'+planOf('prem').base+' ₽</s> <b>'+price('prem')+' ₽</b> <i class="pd-tg">−30%</i></div>' : '') +
+      (nyPrice('prem') ? '<div class="pd-pr"><s>'+planOf('prem').base+' ₽</s> <b>'+price('prem')+' ₽</b> <i class="pd-tg">−30%</i></div>' : '') +
       '<div class="stack"><button class="btn pd-shine" id="pmgo">' + cta('Открыть всё', price('prem') + ' ₽ / 30 дн') + '</button>' +
       '<button class="btn" id="pmpk">Или пакет тестов</button>' + '</div><p class="pd-links"><button class="pd-link" id="pmno">Пока позанимаюсь бесплатно</button></p>', () => {
       document.getElementById('pmgo').onclick = () => { ev('prem_sheet_go'); paywall(undefined, sec); };
