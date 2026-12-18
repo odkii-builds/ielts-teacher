@@ -162,7 +162,7 @@
     const bootEl = document.getElementById('boot'); if (bootEl && !bootEl.classList.contains('out')) { bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 600); animate = true; v.classList.add('first'); }
     if (animate !== false) { void v.offsetWidth; v.classList.add('enter'); }
     const ai = v.querySelector('[data-ai]'); if (ai) ai.onclick = () => importSheet(P(), 't2', '');
-    window.Paid?.nyStrip?.(v);
+    window.Paid?.rotSlot?.(v);
     if (window.Next) Next.after(v);
     backBottom(v);
   }
@@ -354,8 +354,7 @@
     const sub = esc(fmtD(date, { weekday: 'long', day: 'numeric', month: 'long' })) + ' · неделя ' + d.week + ' · ' + esc(d.phaseName);
     const nav = '<button class="ib" id="dprev" aria-label="Вчера">' + ico('left') + '</button><button class="ib" id="dnext" aria-label="Завтра">' + ico('right') + '</button>';
     let h = head(isToday ? 'Сегодня' : fmtD(date), sub, nav).replace('<div><h1>', '<div class="hl"><img class="logo" src="img/logo.png?v=2" alt="" width="40" height="40"><div><h1>').replace('</div><div class="acts">', '</div></div><div class="acts">');
-    if (isToday) h += '<div id="winter"></div>';
-    h += '<div class="sum"><span id="sdn">' + s0.dn + ' из ' + d.total + ' мин</span><span id="spc">' + s0.pct + '%</span></div><div class="bar" style="margin-bottom:16px"><i id="sbar" style="width:' + s0.pct + '%"></i></div>' + (window.Paid ? Paid.banner('today') : '');
+    h += '<div class="sum"><span id="sdn">' + s0.dn + ' из ' + d.total + ' мин</span><span id="spc">' + s0.pct + '%</span></div><div class="bar" style="margin-bottom:16px"><i id="sbar" style="width:' + s0.pct + '%"></i></div>' + (window.Paid ? '<div id="todayBanner">' + Paid.banner('today') + '</div>' : '');
     const fdue = isToday ? E.errDue(p.errors, today()).length : 0;
     if (isToday) h += studyRow();
     if (isToday) h += progressCard(p);
@@ -367,7 +366,7 @@
     if (isToday) h += '<div class="tools">' + (fdue ? '<a class="tl" href="#fix"><span class="ti ti-f">' + ico('errors') + '</span><span class="grow"><b>Исправь свои ошибки</b><span class="mut">Повтор фраз из твоих эссе</span></span><span class="tb">' + fdue + '</span>' + ico('chev', 'chev') + '</a>' : '') +
       '<button class="tl" data-ai="1"><span class="ti ti-a">' + ico('plus') + '</span><span class="grow"><b>Загрузить отчёт ИИ</b><span class="mut">Вставь ответ проверяющего — баллы сохранятся</span></span>' + ico('chev', 'chev') + '</button></div>';
     h += '<div style="text-align:center;margin-top:8px"><button class="link" data-gl="1">Что значат слова и буквы?</button></div>';
-    paint(h); if (window.Paid) Paid.bindBanner(); if (isToday) window.Paid?.nyBanner?.($('#winter')); if (isToday) initStudy();
+    paint(h); if (window.Paid) Paid.bindBanner(); if (isToday) window.Paid?.nyBanner?.($('#todayBanner')); if (isToday) initStudy();
     $('#dprev').onclick = () => { viewDate = E.addDays(date, -1); route(); };
     $('#dnext').onclick = () => { const n = E.addDays(date, 1); viewDate = n === today() ? null : n; route(); };
     $$('.task').forEach((row) => {
