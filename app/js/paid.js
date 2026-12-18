@@ -558,8 +558,9 @@ window.Paid = (function () {
   const packOpts = (sec) => { const l = sec.toLowerCase(); return [[l + '10', PACK_NAME(l + '10'), ['Любые 10 тестов на выбор', 'Остаются навсегда'], false], [l + '5', PACK_NAME(l + '5'), ['Любые 5 тестов на выбор', 'Остаются навсегда'], false]]; };
   // Клуб показывается первым, только если сервер включил его в предложение (участникам); тогда отметка «Выгоднее всего» только у клуба
   const CLUB_OPT = ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], true];
-  const hasClub = () => !(ent.club > 0) && offer().plans.some((x) => x.sku === 'club');
-  const clubClosed = () => !hasClub() && !(ent.club > 0);
+  const isMember = () => ent.club > 0 && (Date.parse(ent.club_until || '') || 0) > Date.now();
+  const hasClub = () => !isMember() && offer().plans.some((x) => x.sku === 'club');
+  const clubClosed = () => !hasClub() && !isMember();
   const clubClosedOpt = () => ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], false];
   let SHOPSEC = ''; // '' — разборы эссе; L/R/W — пакеты раздела
   // Premium уже есть, а разборы на сегодня/месяц кончились: продлевать Premium бессмысленно — предлагаем только разовые разборы
@@ -767,7 +768,7 @@ window.Paid = (function () {
       NY_SNOW;
   }
   // Новогодняя акция: одни правила для большого баннера на «Сегодня» и маленького в ротации на разделах. Крестика нет.
-  const nyNow = () => { const ny = offer().ny; return ny && ny.on === true && !ent.prem && !(ent.club > 0) && Date.now() < Date.parse(ny.until) ? ny : null; };
+  const nyNow = () => { const ny = offer().ny; return ny && ny.on === true && !ent.prem && !isMember() && Date.now() < Date.parse(ny.until) ? ny : null; };
   const nyDate = (ny) => new Date(ny.until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
   const nyPct = (ny) => Number(ny.pct) || 30;
   // Большой: на «Сегодня» стоит в слоте ротации, пока идёт акция
