@@ -133,7 +133,7 @@ window.Paid = (function () {
     '.pd-prem-h{margin:0 0 12px}.pd-prem-h>span{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.04em;padding:4px 10px;border-radius:999px;color:#fff;background:linear-gradient(110deg,#1f5bff,#7a6bff)}.pd-prem-h h2{margin:10px 0 4px}' +
     '.pd-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92vw,420px);background:#111827;color:#fff;padding:14px 18px;border-radius:16px;font:600 15px/1.35 inherit;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:9999;text-align:center}' +
     '.pd-hot{background:linear-gradient(100deg,#0045fd,#3d9bff,#ff5fa2,#3d9bff,#0045fd);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pds 3.5s linear infinite}@media(prefers-reduced-motion:reduce){.pd-hot{animation:none}}' +
-    '.pd-prow{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;margin:6px 0 8px;background:var(--s);box-shadow:0 0 0 1px var(--line);cursor:pointer;transition:box-shadow .2s,background .2s}.pd-prow.on{background:rgba(255,95,162,.07);box-shadow:0 0 0 1.5px #ff5fa2}.pd-prow .g{flex:1;min-width:0}.pd-prow .t{display:block;font-size:12px;color:var(--mut)}.pd-prow .c{display:block;font-size:16px;letter-spacing:.04em;margin:2px 0;overflow-wrap:anywhere}.pd-prow .pd-off{margin:0;vertical-align:0}' +
+    '.pd-prow{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;margin:6px 0 8px;background:var(--s);box-shadow:0 0 0 1px var(--line);cursor:pointer;transition:box-shadow .2s,background .2s}.pd-stk{position:sticky;bottom:0;z-index:3;margin:12px -18px 8px;padding:10px 18px;background:linear-gradient(to top,var(--bg) 72%,transparent)}.pd-prow.dis{cursor:default;opacity:.75}.pd-prow.on{background:rgba(255,95,162,.07);box-shadow:0 0 0 1.5px #ff5fa2}.pd-prow .g{flex:1;min-width:0}.pd-prow .t{display:block;font-size:12px;color:var(--mut)}.pd-prow .c{display:block;font-size:16px;letter-spacing:.04em;margin:2px 0;overflow-wrap:anywhere}.pd-prow .pd-off{margin:0;vertical-align:0}' +
     '.pd-sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:999px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line);position:relative;cursor:pointer;transition:background .25s;margin:0}.pd-sw:after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}.pd-sw:checked{background:linear-gradient(110deg,#0045fd,#ff5fa2);box-shadow:none}.pd-sw:checked:after{transform:translateX(20px)}.pd-sw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}' +
     '.pd-tall{min-height:86px;padding:14px 16px;align-items:center}.pd-tall .g{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.pd-tall b{font-size:17px;white-space:normal!important;overflow:visible!important;line-height:1.25}.pd-tall .s{margin:0!important;font-size:13px;white-space:normal!important}.pd-tall .st{font-size:18px}.pd-tall .go{font-size:18px;opacity:.85}' +
     '.pd-stay{border-radius:20px;padding:18px;margin:0 0 14px;color:#fff;background:linear-gradient(120deg,#0045fd,#3d7bff 55%,#ff5fa2 140%)}.pd-stay h2{margin:0 0 6px;font-size:21px;color:#fff}.pd-stay p{margin:0 0 10px;opacity:.92;font-size:14.5px}.pd-stay ul{margin:0 0 10px;padding:0;list-style:none}.pd-stay li{padding:4px 0 4px 22px;position:relative;font-size:14px}.pd-stay li:before{content:"✓";position:absolute;left:0;font-weight:800}.pd-stay .pd-stay-s{font-size:12.5px;opacity:.8;margin:0}' +
@@ -559,7 +559,8 @@ window.Paid = (function () {
   // Клуб показывается первым, только если сервер включил его в предложение (участникам); тогда отметка «Выгоднее всего» только у клуба
   const CLUB_OPT = ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], true];
   const isMember = () => ent.club > 0 && (Date.parse(ent.club_until || '') || 0) > Date.now();
-  const hasClub = () => !isMember() && offer().plans.some((x) => x.sku === 'club');
+  const CLUB_OPEN = false; // набор в Клуб закрыт: строка видна, цены и оплаты нет, только лист ожидания (включить к 3-му потоку)
+  const hasClub = () => CLUB_OPEN && !isMember() && offer().plans.some((x) => x.sku === 'club');
   const clubClosed = () => !hasClub() && !isMember();
   const clubClosedOpt = () => ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], false];
   let SHOPSEC = ''; // '' — разборы эссе; L/R/W — пакеты раздела
@@ -855,7 +856,7 @@ window.Paid = (function () {
     // Зачёркнутая цена только при настоящей скидке (серверная фаза launch) или по проверенному промокоду
     const priceHtml = (k) => { const d = price(k) < planOf(k).base; return (d ? '<span class="pd-old">' + planOf(k).base + ' ₽</span>' : '') + '<span class="' + (d ? 'pd-hot' : '') + '">' + price(k) + ' ₽</span>' + (d ? '<span class="pd-off">−' + off(k) + '%</span>' : ''); };
     // Компактная строка тарифа: кружок выбора · название (+ короткая метка) и одна строка пользы · цена. Полный список пользы — только у выбранного.
-    const draw = () => opts(sel).map((o) => { const shut = o[0] === 'club' && !hasClub(); const on = sel === o[0], tag = shut ? '' : nyPrice(o[0]) ? '−30%' : o[3] ? 'Выгоднее' : firstTag(o[0]), d = shut ? false : price(o[0]) < planOf(o[0]).base;
+    const draw = () => opts(sel).map((o) => { const shut = o[0] === 'club' && !hasClub(); const on = sel === o[0], tag = shut ? '' : (nyPrice(o[0]) || (price(o[0]) < planOf(o[0]).base && /^(ny|personal|promo)$/.test(planOf(o[0]).why || ''))) ? '−' + off(o[0]) + '%' : o[3] ? 'Выгоднее' : firstTag(o[0]), d = shut ? false : price(o[0]) < planOf(o[0]).base;
       return '<button class="pd-plan' + (o[3] ? ' best' : '') + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-k="' + o[0] + '"><span class="pd-rd" aria-hidden="true"></span>' +
         '<span class="pd-pg"><b>' + esc(o[1]) + (tag ? ' <i class="pd-tg">' + esc(tag) + '</i>' : '') + '</b><span class="pd-l1">' + esc(o[2][0] || '') + '</span>' + (/^prem3?$/.test(o[0]) && srvNew() ? termHtml() : '') +
         (on && o[2].length > 1 ? '<ul>' + o[2].slice(1).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</span>' +
@@ -864,7 +865,7 @@ window.Paid = (function () {
     // Переключатель срока; «−N%» только если 3 месяца правда дешевле трёх по 30 дней
     function termHtml() { const save = Math.round((1 - price('prem3') / (price('prem') * 3)) * 100);
       return '<span class="pd-term" role="group"><i data-t="prem" class="' + (sel !== 'prem3' ? 'on' : '') + '">30 дней</i><i data-t="prem3" class="' + (sel === 'prem3' ? 'on' : '') + '">3 месяца' + (save > 0 ? ' −' + save + '%' : '') + '</i></span>'; }
-    const pers = phase() !== 'launch' ? offer().personal : null;
+    const pers = null; // личный промокод убран: новогодняя скидка выгоднее, и они не суммируются
     const persRow = () => (pers ? '<label class="pd-prow' + (pers.applied ? ' on' : '') + '"><span class="g"><span class="t">Мой промокод · <b class="pd-off">−' + pers.pct + '%</b></span><b class="c">' + esc(pers.code) + '</b><span class="t">Действует до ' + esc(new Date(pers.ends).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</span></span><input type="checkbox" class="pd-sw" id="pdpers"' + (pers.applied ? ' checked' : '') + ' aria-label="Применить мой промокод"></label>' : '');
     H.openSheet('<div class="pd-hero"><h2>' + (CTX && !SHOPSEC ? 'Узнай свой балл' : 'Выберите доступ') + '</h2><p>' + (SHOPSEC ? 'Пакет тестов ' + SEC[SHOPSEC] + ' навсегда или Premium: открыто всё сразу.' : CTX ? (capHit() ? (monthLeft() <= 0 ? 'Premium: разборы на этот месяц закончились (' + MONTHLY + ' из ' + MONTHLY + '). Эссе сохранено — можно разобрать разово.' : 'Premium: на сегодня использованы все ' + DAILY + ' разбора, завтра снова ' + DAILY + '. Эссе сохранено — если нужно сейчас, разбери разово.') : 'Эссе сохранено. После оплаты нажми «Разобрать» — эссе не потеряется.') : 'Один разбор для текущего эссе или Premium для регулярной практики.') + '</p>' + promoPill() + '</div>' +
       '<div id="pdopts">' + draw() + '</div>' +
@@ -872,7 +873,7 @@ window.Paid = (function () {
       '<div id="pdpc"><button class="pd-link" id="pdpcb">' + (pers ? 'Ввести другой промокод' : 'У меня есть промокод') + '</button></div>' +
       '<p class="pd-pm" aria-label="Способы оплаты: карта, СБП, SberPay, T-Pay"><span>Карта</span> <span>СБП</span> <span>SberPay</span> <span>T-Pay</span></p>' +
       (offer().club_spots != null && !offer().club_has_tg ? '<label id="pdclubcontact"' + (sel === 'club' ? '' : ' hidden') + ' style="display:block;margin:8px 0 10px">Telegram для приглашения в чат<input id="pdclubtg" placeholder="@ник" maxlength="33" autocapitalize="off" autocomplete="off" style="display:block;width:100%;margin-top:6px"></label>' : '') +
-      '<div class="stack"><button class="btn pd-shine" id="pdpay">' + label() + '</button><button class="btn" id="pdback">Не сейчас</button></div>' +
+      '<div class="pd-stk"><button class="btn pd-shine" id="pdpay">' + label() + '</button></div><div class="stack"><button class="btn" id="pdback">Не сейчас</button></div>' +
       '<p class="mut" style="text-align:center;margin:12px 0 0">Оплата через Robokassa · чек на e-mail · без подписки и автопродления. Нажимая «Оплатить», вы принимаете <a href="' + PAY + '/premium-info/#oferta" target="_blank" rel="noopener">оферту</a> и <a href="' + PAY + '/premium-info/#policy" target="_blank" rel="noopener">политику</a>. Вопросы: <a href="mailto:contact@odkii-builds.ru">contact@odkii-builds.ru</a></p>', () => {
       if (phase() === 'launch') startTick();
       const wrap = document.getElementById('pdopts'), upd = () => { wrap.innerHTML = draw(); const contact = document.getElementById('pdclubcontact'); if (contact) contact.hidden = sel !== 'club'; document.getElementById('pdpay').innerHTML = label(); };
@@ -901,6 +902,7 @@ window.Paid = (function () {
   async function applyPromo(code, sku, upd) {
     const m = document.getElementById('pdpcm'), c = String(code || '').trim();
     if (!c) return;
+    if (nyNow()) { if (m) m.textContent = 'Новогодняя скидка уже применяется — промокоды с ней не суммируются'; return; }
     if (!real()) { if (m) m.textContent = 'В демо промокоды не проверяются'; return; }
     try { const r = await Cloud.promoCheck(c, sku); PROMO = { code: c, sku, price: r.price }; if (m) m.textContent = 'Промокод применён'; }
     catch (e) { PROMO = null; if (m) m.textContent = String(e.message || e); }
