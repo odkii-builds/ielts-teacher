@@ -1648,6 +1648,12 @@
       return;
     }
     renderTabs(tab);
+    if (tab === 'club' && window.Paid && Paid.enabled) {
+      history.replaceState(history.state, '', location.pathname + location.search + '#today');
+      renderTabs('today');
+      viewToday();
+      return setTimeout(() => (window.Next && Next.clubSheet ? Next.clubSheet() : Paid.openClub()), 300);
+    }
     if (tab === 'placement') {
       const profile = P();
       return viewPlacement(result => {
