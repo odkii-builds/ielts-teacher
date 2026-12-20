@@ -424,6 +424,8 @@
     rnd = rnd || Math.random;
     const txt = plain(exOf(c)).trim(); const toks = txt.split(/\s+/).filter(Boolean);
     if (toks.length < 6 || toks.length > 18) return null;
+    const tr = String(exTr(c) || '').replace(/\[\[|\]\]/g, '').trim();
+    if (tr.split(/\s+/).filter(Boolean).length < 3) return null;
     toks[toks.length - 1] = toks[toks.length - 1].replace(/[.!?…]+$/, '');
     if (!/^I(\b|')/.test(toks[0]) && !/^[A-Z]{2,}/.test(toks[0])) toks[0] = toks[0].charAt(0).toLowerCase() + toks[0].slice(1);
     const norm = (w) => String(w).toLowerCase().replace(/[^a-z'-]/g, '');

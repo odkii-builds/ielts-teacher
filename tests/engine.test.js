@@ -301,12 +301,13 @@ test('contexts: только точные формы слова', () => {
 });
 
 test('orderChunks: блоки собираются обратно в исходное предложение, фраза-цель цельная', () => {
-  const c = { t: 'contribute to', ex: 'Better public transport can [[contribute to]] reducing traffic congestion.' };
+  const c = { t: 'contribute to', ex: 'Better public transport can [[contribute to]] reducing traffic congestion.', exr: 'Лучший общественный транспорт может [[способствовать]] снижению пробок.' };
   const r = E.orderChunks(c, () => 0.3);
   assert.ok(r); assert.equal(r.answer.join(' '), 'better public transport can contribute to reducing traffic congestion');
   assert.ok(r.answer.includes('contribute to')); assert.equal([...r.blocks].sort().join('|'), [...r.answer].sort().join('|'));
   assert.notEqual(r.blocks.join(' '), r.answer.join(' '));
   assert.equal(E.orderChunks({ t: 'tackle', ex: 'We must [[tackle]] it.' }), null); // слишком короткое
+  assert.equal(E.orderChunks({ t: 'contribute to', ru: 'способствовать', ex: c.ex }), null); // нет перевода предложения: подсказка была бы только словом
 });
 
 test('pairSet: одна пара на слово, переводы уникальны', () => {
