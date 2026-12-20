@@ -540,8 +540,20 @@
     else c = E.newCard(term, ru + (ex ? ' — ' + ex : ''));
     p.cards.push(c); return c;
   }
+  /** Один раз чинит старые карточки из аудирования, у которых перевод и пример разошлись по смыслу («well» — «колодец» с «Quite well»): пример берём из колоды. */
+  function fixLxCards(p) {
+    if (p.lxfix || !DECK.length) return;
+    p.lxfix = 1; let n = 0;
+    p.cards.forEach((c) => {
+      if (!c.rd || !c.source || /^R/i.test(c.source) || DECKIDS.has(c.id) || !c.t || !c.ex) return;
+      const d = DECK.find((x) => x.t.toLowerCase() === c.t.toLowerCase() && x.ru === c.ru && x.ex);
+      if (!d || E.listenSenseOk(c.t, d.pos, String(c.ex).replace(/\[\[|\]\]/g, ''))) return;
+      c.ex = d.ex; c.exr = d.exr || ''; c.ex2 = d.ex2; c.ex2r = d.ex2r; c.pos = d.pos; n++;
+    });
+    save();
+  }
   function viewCards() {
-    const p = P(); ensureSess(p); refill(p);
+    const p = P(); fixLxCards(p); ensureSess(p); refill(p);
     const mastered = p.cards.filter((c) => c.mastered).length, work = p.cards.filter((c) => c.seen && !c.mastered).length;
     paint(head('Карточки', '<span id="csub"></span>', plusBtn('cplus', 'Добавить')) + seg('ctab', [['learn', 'Учить'], ['drill', 'Закрепить'], ['deck', 'Колода']], cst.tab) + '<div id="cbody" style="margin-top:16px"></div>');
     bindSeg('ctab', (v) => { cst.tab = v; cst.only = null; if (v === 'drill') { cst.dr = null; cst.dmode = null; try { localStorage.setItem('ielts_new_drill', '1'); } catch (e) { /* ignore */ } $$('#ctab .nw, #tabs .ndot').forEach((e) => e.remove()); } drawCards(); });

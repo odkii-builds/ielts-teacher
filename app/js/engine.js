@@ -761,6 +761,17 @@
       sec('Listening', p && p.listens, (r) => typeof r.band === 'number' ? r.band : (r.band === null || r.total !== 40 ? null : rawToBand('listening', r.raw))),
     ].filter(Boolean);
   }
+  /** Часть речи слова в записи не должна противоречить карточке: «well» в «Quite well» — наречие, а не «колодец». По предыдущему слову отсекаем явные несовпадения. */
+  const NOUN_NO = new Set(['quite', 'very', 'so', 'too', 'really', 'as', 'how', 'pretty', 'fairly', 'rather', 'not', 'just', 'only', 'still', 'also', 'to', 'will', 'would', 'can', 'could', 'should', 'may', 'might', 'must', 'do', 'does', 'did', 'i', 'you', 'we', 'they', 'he', 'she', 'it']);
+  const VERB_NO = new Set(['the', 'a', 'an', 'this', 'that', 'my', 'your', 'his', 'her', 'our', 'their', 'its', 'some', 'any', 'no', 'of', 'very', 'quite', 'so', 'too', 'more', 'most']);
+  /** Частые многозначные слова: в записи почти всегда другое значение, чем в карточке («fine» — «в порядке», а не «штраф»), поэтому их не предлагаем. */
+  const NO_LISTEN = new Set(['fine', 'back', 'very', 'but', 'just', 'even', 'way', 'time', 'free', 'about', 'that', 'now', 'well', 'top', 'found', 'being', 'leave', 'round', 'make', 'stand', 'medium', 'means', 'project', 'price', 'map', 'water', 'spot', 'centre', 'center', 'novel', 'wise', 'academic', 'opening', 'present', 'close', 'like', 'right', 'mean', 'bear', 'state', 'last', 'order', 'order', 'set', 'case', 'point', 'light', 'plant', 'rest', 'stage', 'will', 'can', 'may', 'work', 'part', 'play', 'matter', 'fair', 'key', 'cover']);
+  const senseFits = (pos, prev) => !prev || !((pos === 'n' && NOUN_NO.has(prev)) || (pos === 'v' && VERB_NO.has(prev)));
+  /** Подходит ли слово term (карточка с частью речи pos) к реплике ctx: тот же смысл, что у карточки. */
+  function listenSenseOk(term, pos, ctx) {
+    const toks = String(ctx || '').toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || [], i = toks.indexOf(String(term || '').toLowerCase());
+    return !NO_LISTEN.has(String(term).toLowerCase()) && (i < 0 || senseFits(pos, toks[i - 1]));
+  }
   function listeningWords(parts, deck) {
     const terms = new Map();
     for (const card of deck) {
@@ -771,11 +782,12 @@
     for (const part of parts) {
       for (const [speaker, ctx] of part.script || []) {
         if (speaker === '_' || speaker === 'N') continue;
-        for (const text of ctx.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || []) {
+        const toks = ctx.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || [];
+        toks.forEach((text, i) => {
           const card = terms.get(text);
-          if (!card || !card.ru || candidates.has(text)) continue;
+          if (!card || !card.ru || text.length < 5 || !/^(B2|C1|C2)$/.test(card.cef || '') || candidates.has(text) || NO_LISTEN.has(text) || !senseFits(card.pos, toks[i - 1])) return;
           candidates.set(text, { text, ctx, ru: card.ru, level: card.cef || 'B1' });
-        }
+        });
       }
     }
     return [...candidates.values()].sort((a, b) => b.level.localeCompare(a.level) || b.text.length - a.text.length).slice(0, 8);
@@ -786,6 +798,6 @@
     (marks || []).forEach((m) => { if (!m || m.src !== src || !m.text) return; const k = String(m.text).toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(m); });
     return out;
   }
-  const api = { listeningWords, readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  const api = { listenSenseOk, listeningWords, readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

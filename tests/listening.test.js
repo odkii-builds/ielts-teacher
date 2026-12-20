@@ -34,3 +34,13 @@ test('листенинг: ответы на пропуски действите�
   }));
   assert.ok(numw);
 });
+
+test('Слова из записи: не берём слово в другом значении (well «колодец» в «Quite well»)', () => {
+  const E = require('../app/js/engine.js'), deck = require('../app/data/deck.json');
+  const part = { script: [['A', 'Quite well, Dr Evans. We have decided to focus on the canteen.'], ['B', "That's fine. Please inspect the old well in the garden."]] };
+  const words = E.listeningWords([part], deck).map(w => w.text);
+  assert.ok(!words.includes('well') && !words.includes('fine') && !words.includes('very'));
+  assert.ok(words.includes('inspect'));
+  assert.equal(E.listenSenseOk('well', 'n', 'Quite well, Dr Evans.'), false);
+  assert.equal(E.listenSenseOk('deadline', 'n', 'The deadline is Friday.'), true);
+});
