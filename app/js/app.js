@@ -1239,7 +1239,7 @@
       const band = E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled);
       const shownBand = window.ResultOffer ? ResultOffer.approxBand(Number(band), items.length) : null;
       const offer = resultOffer('R');
-      h += readingRing(raw, items.length, shownBand) + '<div id="readingTypes"></div><div id="rwordsHost"></div>' + (offer || '') + '<div class="rbar-sp"></div><div class="rbar"><div class="rbar-in">' + (offer ? '' : '<button class="btn p" id="rnext">Следующий тест →</button>') + (offer ? '<button class="btn rbar-re rbar-wide" id="rretry">↻ Пройти заново</button>' : '<button class="btn rbar-re" id="rretry" aria-label="Пройти заново">↻</button>') + '</div></div>';
+      h += readingRing(raw, items.length, shownBand) + '<div id="readingTypes"></div><div id="rwordsHost"></div>' + (offer || '') + '<div class="rbar-sp"></div><div class="rbar"><div class="rbar-in">' + (offer ? '' : '<button class="btn p" id="rnext">Следующий тест →</button><button class="btn" id="rlist">К тестам</button>') + (offer ? '<button class="btn rbar-re rbar-wide" id="rretry">↻ Пройти заново</button>' : '<button class="btn rbar-re" id="rretry" aria-label="Пройти заново">↻</button>') + '</div></div>';
     } else h += '<div style="margin-top:18px"><button class="btn p" id="rsub">Сдать</button></div>';
     paint(h, !RS.painted); RS.painted = true; if (window.Paid && Paid.wowBind) Paid.wowBind();
     if (done) {
@@ -1249,7 +1249,7 @@
         try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ }
       }
     }
-    const rnx = $('#rnext'); if (rnx) rnx.onclick = () => nextReadingTest(id);
+    const rnx = $('#rnext'); if (rnx) rnx.onclick = () => nextReadingTest(id); const rls = $('#rlist'); if (rls) rls.onclick = () => { location.hash = '#reading'; };
     if (!done) bindTimer(t.minutes, 'r' + id);
     bindQ(ans);
     const sub = $('#rsub'); if (sub) sub.onclick = () => {

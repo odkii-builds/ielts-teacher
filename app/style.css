@@ -343,3 +343,5 @@ mark.hl .proof-line,mark.pen .proof-line,mark.hl .proof-word,mark.pen .proof-wor
 mark.ans{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);font-weight:700;border-radius:5px;padding:0 3px}
 mark.ans sup{font-size:10px;font-weight:800;margin-left:2px;opacity:.85}
 .pd-pr{display:flex;align-items:center;gap:8px;margin:18px 0 10px}
+
+.rbar-in{flex-wrap:wrap}.rbar-in #rnext{flex:1 1 100%}.rbar-in #rlist{flex:1;white-space:nowrap;min-height:52px;border-radius:14px}

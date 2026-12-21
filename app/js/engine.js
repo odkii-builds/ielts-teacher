@@ -795,7 +795,7 @@
   // Слова, выделенные в тексте чтения (без повторов), для блока «Слова из текста»
   function readWords(marks, src) {
     const seen = {}; const out = [];
-    (marks || []).forEach((m) => { if (!m || m.src !== src || !m.text) return; const k = String(m.text).toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(m); });
+    (marks || []).forEach((m) => { if (!m || m.src !== src || !m.text) return; const tx = String(m.text).trim(); if (tx.split(/\s+/).length > 4 || /[.!?;:]/.test(tx)) return; const k = String(m.text).toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(m); });
     return out;
   }
   const api = { listenSenseOk, listeningWords, readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
