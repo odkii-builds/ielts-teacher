@@ -35,7 +35,7 @@ window.Gift = (function () {
   const inDemo = (code) => Paid.preview && demo().find((g) => g.code === code);
   function demoAdd(months) {
     const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => abc[x % 31]).join('');
-    const g = { code: 'GIFT-' + c.match(/.{4}/g).join('-'), inv: Date.now(), months, ts: Date.now(), exp: Date.now() + 365 * 864e5, status: 'active' };
+    const g = { code: 'GIFT-' + c.match(/.{4}/g).join('-'), inv: Date.now(), months, ts: Date.now(), exp: Date.now() + 61 * 864e5, status: 'active' };
     store('ielts_gift_demo', [g].concat(demo())); return g;
   }
 
@@ -120,7 +120,7 @@ window.Gift = (function () {
     const G = prices(); let sel = G.find((g) => g.sku === sku) || G[1];
     const terms = () => G.map((g) => '<button type="button" data-k="' + g.sku + '" class="' + (g === sel ? 'on' : '') + '" aria-pressed="' + (g === sel) + '"><span>' + term(g.months) + '</span><b>' + g.price + ' ₽</b>' + (G.some((x) => x.price < x.base) ? '<s>' + (g.price < g.base ? g.base + ' ₽' : '') + '</s>' : '') + '</button>').join('');
     H.openSheet((rec ? Paid.recoverNote : '') + '<h2>Подарить Premium</h2>' + hero() + '<div class="gf-terms" id="gft">' + terms() + '</div>' + inputs() +
-      '<p class="gf-note">Имена необязательны, они появятся только на картинке. Сертификат с кодом придёт сразу после оплаты, включить его можно 12 месяцев.</p>' +
+      '<p class="gf-note">Имена необязательны, они появятся только на картинке. Сертификат с кодом придёт сразу после оплаты, включить его можно в течение 2 месяцев.</p>' +
       '<div class="pd-payw"><button class="btn pd-shine" id="gfpay">' + cta('Оплатить', sel.price + ' ₽') + '</button></div>' +
       '<div class="gf-links"><button type="button" id="gfmine">Мои подарки</button><button type="button" id="gfcode">У меня есть код</button></div>' +
       '<p class="gf-legal">Оплата через Robokassa, чек на e-mail. Промокоды на подарки не действуют. Нажимая «Оплатить», вы принимаете <a href="' + PAY + '/premium-info/#oferta" target="_blank" rel="noopener">оферту</a> и <a href="' + PAY + '/premium-info/#policy" target="_blank" rel="noopener">политику</a>.</p>', () => {
