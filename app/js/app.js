@@ -122,7 +122,7 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
   // Платные функции (в проде выключены до решения владельца). Отсюда paid.js получает доступ к профилю: цель, дата экзамена, журнал ошибок, карточки, сохранённые разборы.
-  if (window.Paid) Paid.init({ openSheet, closeSheet, onSheetClose, toast, esc, userId: () => user && user.id,
+  if (window.Paid) Paid.init({ openSheet, closeSheet, onSheetClose, toast, esc, userId: () => user && user.id, userEmail: () => user && user.email,
     target: () => { const q = P(); return q && q.target ? q.target.overall : 7; },
     testDays: () => { const q = P(); return q && q.test_date ? E.daysBetween(today(), q.test_date) : null; },
     archiveOwner: () => JSON.stringify([user && user.id, DB.active]),
@@ -1531,6 +1531,7 @@
     const p = P();
     const dot = { ok: '#16a34a', pending: '#d97706', error: '#dc2626' }[syncState] || '#16a34a';
     let h = head('Настройки', esc(user ? user.email : '')) + '<div class="sl">Аккаунт</div><div class="list"><div class="rowi"><span class="grow">Синхронизация</span><span class="mut" id="sst"><i class="sd" style="background:' + dot + '"></i>' + ({ ok: 'всё сохранено', pending: 'сохраняю…', error: 'нет связи' }[syncState]) + '</span></div><button class="rowi" id="regen"><span class="grow">Пересоздать план на сегодня</span></button><button class="rowi" id="exp"><span class="grow">Скачать копию данных</span></button><button class="rowi" id="out"><span class="grow" style="color:#dc2626">Выйти</span></button></div>';
+    if (window.Gift) h += '<div id="giftrows"></div>';
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (!standalone) h += '<div class="list" style="margin-top:10px"><button class="rowi" id="inst"><span class="grow">Установить как приложение<div class="mut" style="margin-top:2px">' + (ios ? 'Safari → Поделиться → На экран «Домой»' : 'Иконка на главном экране, работает офлайн') + '</div></span></button></div>';
@@ -1540,6 +1541,7 @@
     h += '<div class="sl">Профиль</div><div id="readingTypes"></div>' + profileForm(p, 'Сохранить');
     paint(h);
     if (typeof ReadingReview !== 'undefined') { try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ } }
+    window.Gift?.settings($('#giftrows'));
     $('#retest').onclick = () => viewPlacement((r) => { p.placement = r; p.skills = E.placementSkills(r.band); p.days = {}; syncDeck(p); sess = null; save(); toast('Уровень: ' + r.cefr); location.hash = '#set'; route(); });
     bindSeg('cefm', (v) => { p.cefMode = v; syncDeck(p); sess = null; save(); toast('Уровень карточек: ' + userCef(p)); viewSet(); });
     const ib = $('#inst'); if (ib) ib.onclick = async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else toast(ios ? 'Safari → Поделиться → На экран «Домой»' : 'Меню браузера → Установить приложение'); };
@@ -1673,11 +1675,11 @@
     $('#tmore').onclick = () => openSheet('<div class="stack" style="padding-top:4px">' + MORE.map(([k, n, ic, d]) => '<a class="card mode' + (k === 'reading' ? ' mode-hl' : '') + '" href="#' + k + '"><span class="mic">' + ic + '</span><span class="grow"><b>' + n + '</b><span class="mut">' + d + '</span></span></a>').join('') + '</div>', (el) => { el.querySelectorAll('a').forEach((a) => { a.onclick = () => closeSheet(); }); if (window.OdkiiBadge) OdkiiBadge.mount(el); });
   }
   function route(animate) {
-    if (!user) { window.Usage?.screen('auth'); return viewAuth(); }
+    if (!user) { window.Usage?.screen('auth'); viewAuth(); window.Gift?.guest(); return; }
     closeSheet(true); stopSpeech();
     const parts = (location.hash || '#today').slice(1).split('/'); const tab = parts[0];
-    if (!DB.active || !P()) { $('#tabs').hidden = true; window.Usage?.screen('onboarding'); return viewOnboarding(); }
-    const destination = user.id !== 'demo-preview' && Cloud.takeDestination();
+    if (!DB.active || !P()) { $('#tabs').hidden = true; window.Usage?.screen('onboarding'); viewOnboarding(); window.Gift?.welcome(); return; } // подарок можно включить сразу, до анкеты
+    const destination = (user.id !== 'demo-preview' || Cloud.giftCode?.()) && Cloud.takeDestination();
     if (destination && location.hash !== '#' + destination) {
       location.hash = '#' + destination;
       return;
@@ -1689,6 +1691,12 @@
       renderTabs('today');
       viewToday();
       return setTimeout(() => (window.Next && Next.clubSheet ? Next.clubSheet() : Paid.openClub()), 300);
+    }
+    if ((tab === 'gift' || tab === 'gifts') && window.Gift && Paid.enabled) {
+      history.replaceState(history.state, '', location.pathname + location.search + '#today');
+      renderTabs('today');
+      viewToday();
+      return setTimeout(() => Gift.route(tab), 300);
     }
     if (tab === 'placement') {
       const profile = P();

@@ -37,8 +37,8 @@ window.Cloud = (function () {
     return j;
   }
   function out() { try { localStorage.removeItem(TK); } catch (e) { /* ignore */ } subs.forEach((f) => f('SIGNED_OUT', null)); }
-  const source = (query.get('src') || query.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
-  const destinations = ['today','placement','listening','reading','writing','cards','premium','trial','club'];
+  const source = (query.get('src') || query.get('utm_source') || (query.get('gift') ? 'gift' : '')).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
+  const destinations = ['today','placement','listening','reading','writing','cards','premium','trial','club','gift','gifts'];
   let link = { pending: [], sent: [], signup: '', go: '' };
   try {
     const saved = JSON.parse(sessionStorage.getItem('ielts_link') || 'null');
@@ -56,12 +56,27 @@ window.Cloud = (function () {
     link.go = 'trial';
     history.replaceState(history.state, '', location.pathname + location.search);
   }
+  // Подарок (?gift=КОД): код переживает вход и регистрацию; ielts_gift_want — человек уже нажал «Включить» и пошёл входить (в том числе в другой вкладке)
+  if (query.get('gift')) { link.gift = query.get('gift').slice(0, 32); link.go = 'gift'; }
   saveLink();
+  const giftWanted = () => { try { const o = JSON.parse(localStorage.getItem('ielts_gift_want') || 'null'); return o && o.t > Date.now() - 7 * 864e5 ? String(o.c) : ''; } catch (e) { return ''; } };
+  const giftCode = () => link.gift || giftWanted();
+  function giftWant(code) { link.gift = code; link.go = 'gift'; saveLink(); try { localStorage.setItem('ielts_gift_want', JSON.stringify({ c: code, t: Date.now() })); } catch (e) { /* ignore */ } }
+  function giftClear() {
+    link.gift = ''; if (link.go === 'gift') link.go = ''; saveLink();
+    try { localStorage.removeItem('ielts_gift_want'); } catch (e) { /* ignore */ }
+    dropParam('gift');
+  }
+  function dropParam(name) {
+    if (!query.has(name) || typeof history === 'undefined') return;
+    try { const url = new URL(location.href); url.searchParams.delete(name); history.replaceState(history.state, '', url.href); } catch (e) { /* адрес останется прежним */ }
+  }
   function takeDestination() {
-    const go = link.go;
+    const go = link.go || (giftWanted() ? 'gift' : '');
     if (!go) return '';
     link.go = '';
     saveLink();
+    if (go === 'gift') { link.gift = giftCode(); saveLink(); try { localStorage.removeItem('ielts_gift_want'); } catch (e) { /* ignore */ } dropParam('gift'); }
     if (query.has('go') && typeof history !== 'undefined') {
       try {
         const url = new URL(location.href);
@@ -127,8 +142,14 @@ window.Cloud = (function () {
     async promoCheck(code, sku) { return call('promo_check', { token: tok(), code, sku }); },
     async checkout(sku, promo, club) { return call('checkout', { token: tok(), sku, ...club, promo: promo || undefined }); },
     async myOrders() { return call('my_orders', { token: tok() }); },
+    // Состояние одного своего заказа: 'paid' | 'new' | null (не найден)
+    async orderStatus(inv) { const o = (await call('my_orders', { token: tok(), inv })).orders.find((x) => x.inv === Number(inv)); return o ? o.status : null; },
     shouldSendEvent,
-    sendVisits, takeDestination,
+    sendVisits, takeDestination, giftCode, giftWant, giftClear,
+    // Подарочные сертификаты: карточка по коду (и без входа), мои купленные, включить на своём аккаунте
+    async giftInfo(code) { return call('gift_info', { code }); },
+    async giftMine() { return call('gift_mine', { token: tok() }); },
+    async giftRedeem(code) { return call('gift_redeem', { token: tok(), code }); },
     async ev(k) {
       if (!shouldSendEvent(eventFlag())) return { ok: true, skipped: true };
       return call('ev', { token: tok(), k });
