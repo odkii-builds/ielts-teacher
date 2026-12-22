@@ -46,3 +46,10 @@ test('Незаменённые тесты и старый текст под за
  }
  a.ok(R.fits({id:'R-009',paras:[{k:'A',t:'Old.'},{k:'B',t:'Text.'}]},{}));
 });
+test('checkAnswer: телефон и длинный ключ не режутся лимитом слов', () => {
+  const E = require('../app/js/engine.js');
+  const c = { type: 'sc', a: ['07700 900 274'], limit: 2 };
+  const assert = require('node:assert/strict');
+  assert.ok(E.checkAnswer(c, '07700 900 274')); assert.ok(E.checkAnswer(c, '07700900274')); assert.ok(!E.checkAnswer(c, '07700900275'));
+  assert.ok(E.checkAnswer({ a: ['half past five'], limit: 2 }, 'half past five')); assert.ok(!E.checkAnswer({ a: ['oil'], limit: 1 }, 'cheap oil'));
+});

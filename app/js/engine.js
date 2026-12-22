@@ -599,7 +599,8 @@
     const hit = keys.some((k) => {
       const nk = normAns(k);
       if (!nk) return false;
-      if (nk === ng) return !limit || wordCount(g) <= limit;
+      if (/^[\d ]{7,}$/.test(nk) && nk.replace(/ /g, '') === ng.replace(/ /g, '')) return true;
+      if (nk === ng) return !limit || wordCount(g) <= limit || /\d/.test(nk) || !keys.some((x) => wordCount(x) <= limit);
       if (!ARTICLE.test(nk) && ARTICLE.test(ng) && ng.replace(ARTICLE, '') === nk) return !limit || wordCount(g.replace(/^\s*(a|an|the)\s+/i, '')) <= limit;
       return false;
     });
