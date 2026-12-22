@@ -304,7 +304,7 @@ window.Library = (function () {
     if (SEC === 'R') {
       const R = C.READ; if (R.tests.some((t) => t.id === x.id)) { location.hash = '#read/' + x.id; return; }
       if (!real()) { C.toast('В демо открываются только встроенные тексты'); return; }
-      try { const r = await Cloud.item(x.id); R.tests.push(Object.assign({ id: x.id, title: x.title, topic: (r.item.meta && r.item.meta.topic) || '', minutes: (r.item.meta && r.item.meta.minutes) || 20 }, r.body)); location.hash = '#read/' + x.id; }
+      try { const r = await Cloud.item(x.id); R.tests.push(Object.assign({ id: x.id, title: x.title, topic: (r.item.meta && r.item.meta.topic) || '', minutes: (r.item.meta && r.item.meta.minutes) || 20, kind: r.item.meta && r.item.meta.kind }, r.body)); location.hash = '#read/' + x.id; }
       catch (e) { C.toast(String(e.message || e)); }
       return;
     }

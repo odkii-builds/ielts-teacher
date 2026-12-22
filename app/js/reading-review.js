@@ -67,9 +67,9 @@ const ReadingReview=(()=>{
  }
  function evidence(t,i){
   const hint=local[t.id]?.split(' ')[i.n-1];
-  const quote=i.why?.match(/“([^”]+)”/)?.[1];
-  const k=quote?i.why[0]:hint?.[0];
-  const p=t.paras.find(x=>x.k===k);
+  const quote=i.why?.match(/“([^”]+)”/)?.[1]||(typeof i.evidence==='string'&&i.evidence?i.evidence:null);
+  const k=quote?i.why?.[0]:hint?.[0];
+  const p=t.paras.find(x=>x.k===k&&(!quote||x.t.includes(quote)))||(quote?t.paras.find(x=>x.t.includes(quote)):null);
   if(!p)return null;
   const lines=p.t.split(/(?<=[.!?])\s+/);
   const fragment=quote||lines[Number(hint?.slice(1))-1];
@@ -80,7 +80,7 @@ const ReadingReview=(()=>{
   const start=p.t.slice(0,at).search(/[^.!?]*$/);
   const tail=/[.!?]$/.test(fragment)?0:p.t.slice(end).search(/[.!?]/)+1;
   const text=p.t.slice(start,end+tail).trim();
-  return {k,text,blue:blueTerms(t,i,text),ng:i.a==='NG'};
+  return {k:p.k,text,blue:blueTerms(t,i,text),ng:i.a==='NG'};
  }
  function show(t,i,button){
   const ev=evidence(t,i);
@@ -168,7 +168,7 @@ const ReadingReview=(()=>{
    }finally{el.ariaBusy='false'}
   };
  }
- const names={tfng:'T/F/NG',mh:'Matching Headings',mi:'Matching Information',mcq:'Multiple Choice',sc:'Completion'};
+ const names={tfng:'T/F/NG',ynng:'Yes/No/Not Given',mf:'Matching Features',mh:'Matching Headings',mi:'Matching Information',mcq:'Multiple Choice',sc:'Completion'};
  const catalogTypes={"R-006":{"mh":5,"mcq":4,"tfng":4},
  "R-007":{"mi":5,"tfng":4,"sc":4},
  "R-008":{"mh":5,"tfng":4,"sc":4},
@@ -219,12 +219,27 @@ const ReadingReview=(()=>{
  "R-053":{"mh":5,"sc":4,"tfng":4},
  "R-054":{"mi":5,"tfng":4,"mcq":4},
  "R-055":{"mh":5,"mcq":4,"tfng":4}};
+ const EN=()=>typeof Engine!=='undefined'?Engine:require('./engine');
+ const kindOf=type=>type==='mcm'?'mcq':type;
+ const replaced=id=>{const m=/^R-(\d{3})$/.exec(id||'');return !!m&&m[1]>='009'&&m[1]<='032'};
+ const newShape=t=>!!(t.kind||t.meta?.kind)||(t.paras||[]).map(p=>p.k).join('')==='ABCDEFGH';
+ function revision(t){
+  if(!replaced(t.id)||!newShape(t))return '';
+  let h=5381;
+  for(const c of String(t.paras?.[0]?.t||''))h=(h*33+c.charCodeAt(0))>>>0;
+  return h.toString(36);
+ }
+ function fits(t,attempt){
+  const rev=revision(t);
+  return !rev||attempt.rev===rev;
+ }
  function breakdown(test,answers,check){
   const types={};
   for(const g of test.groups){
-   if(!Object.hasOwn(names,g.type))continue;
-   const pair=types[g.type]||=[0,0];
-   for(const i of g.items){
+   const kind=kindOf(g.type);
+   if(!Object.hasOwn(names,kind))continue;
+   const pair=types[kind]||=[0,0];
+   for(const i of EN().groupItems(g)){
     pair[1]++;
     if(check(i,answers[i.n]))pair[0]++;
    }
@@ -246,7 +261,7 @@ const ReadingReview=(()=>{
   return Object.keys(scores).sort((a,b)=>ratio(a)-ratio(b)||scores[b][1]-scores[a][1])[0];
  }
  function choose(items,done,type){
-  const count=x=>x.groups?x.groups.filter(g=>g.type===type).reduce((s,g)=>s+g.items.length,0):
+  const count=x=>x.groups?x.groups.filter(g=>kindOf(g.type)===type).reduce((s,g)=>s+g.items.length,0):
    (x.meta?.types||catalogTypes[x.id])?.[type]||0;
   return items.filter(x=>['free','week','prem','owned'].includes(x.access)&&!done.has(x.id)&&count(x)>0).sort((a,b)=>count(b)-count(a))[0];
  }
@@ -257,7 +272,7 @@ const ReadingReview=(()=>{
   let changed=false;
   function recover(t){
    for(const r of p.reads){
-    if(r.types||!r.ans||r.id!==t.id)continue;
+    if(r.types||!r.ans||r.id!==t.id||!fits(t,r))continue;
     const scores=breakdown(t,r.ans,check);
     const sum=j=>Object.values(scores).reduce((a,v)=>a+v[j],0);
     if(sum(0)===r.raw&&sum(1)===r.total){r.types=scores;changed=true}
@@ -302,6 +317,6 @@ const ReadingReview=(()=>{
   }catch{}
   if(changed){save();if(el.isConnected)paint()}
  }
- return {evidence,bind,feedback,progress,breakdown,totals,weak,choose};
+ return {evidence,bind,feedback,progress,breakdown,totals,weak,choose,revision,fits};
 })();
 if(typeof module!=='undefined')module.exports=ReadingReview;

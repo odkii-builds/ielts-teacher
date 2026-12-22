@@ -1,0 +1,145 @@
+[
+ {
+  "id": "SYN-1",
+  "title": "Sample",
+  "topic": "test",
+  "minutes": 5,
+  "paras": [
+   {
+    "k": "A",
+    "t": "The red box holds a small key."
+   },
+   {
+    "k": "B",
+    "t": "The blue box holds two old coins."
+   },
+   {
+    "k": "C",
+    "t": "Filler paragraph C."
+   },
+   {
+    "k": "D",
+    "t": "Filler paragraph D."
+   },
+   {
+    "k": "E",
+    "t": "Filler paragraph E."
+   },
+   {
+    "k": "F",
+    "t": "Filler paragraph F."
+   },
+   {
+    "k": "G",
+    "t": "Filler paragraph G."
+   },
+   {
+    "k": "H",
+    "t": "Filler paragraph H."
+   }
+  ],
+  "groups": [
+   {
+    "type": "sc",
+    "instr": "Write ONE WORD ONLY",
+    "text": "Notes\n\u2022 a (1) _____",
+    "items": [
+     {
+      "n": 1,
+      "a": [
+       "key"
+      ],
+      "q": "Gap 1",
+      "why": "A",
+      "evidence": "a small key"
+     }
+    ]
+   },
+   {
+    "type": "mcm",
+    "instr": "Choose TWO letters",
+    "pick": 2,
+    "opts": [
+     "A  one",
+     "B  two",
+     "C  three"
+    ],
+    "items": [
+     {
+      "n": 2,
+      "a": "A",
+      "q": "",
+      "why": "A",
+      "evidence": "a small key"
+     },
+     {
+      "n": 3,
+      "a": "C",
+      "q": "",
+      "why": "A",
+      "evidence": "two old coins"
+     }
+    ]
+   },
+   {
+    "type": "ynng",
+    "instr": "x",
+    "items": [
+     {
+      "n": 4,
+      "a": "Y",
+      "q": "x",
+      "why": "A",
+      "evidence": "a small key"
+     }
+    ]
+   },
+   {
+    "type": "mf",
+    "instr": "x",
+    "options": [
+     [
+      "A",
+      "red"
+     ],
+     [
+      "B",
+      "blue"
+     ]
+    ],
+    "items": [
+     {
+      "n": 5,
+      "a": "B",
+      "q": "coins",
+      "why": "A",
+      "evidence": "two old coins"
+     }
+    ]
+   },
+   {
+    "type": "mi",
+    "instr": "x",
+    "options": [
+     [
+      "A",
+      "A"
+     ],
+     [
+      "B",
+      "B"
+     ]
+    ],
+    "items": [
+     {
+      "n": 6,
+      "a": "B",
+      "q": "coins",
+      "why": "A",
+      "evidence": "two old coins"
+     }
+    ]
+   }
+  ]
+ }
+]

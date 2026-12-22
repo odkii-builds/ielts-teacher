@@ -1116,13 +1116,28 @@
   }
   function qInput(g, it, ans, done) {
     let inp = '';
-    if (g.type === 'tfng') inp = '<div class="seg" style="margin-top:8px">' + ['T', 'F', 'NG'].map((v) => '<button type="button" data-q="' + it.n + '" data-v="' + v + '" class="' + (ans[it.n] === v ? 'on' : '') + '"' + (done ? ' disabled' : '') + '>' + ({ T: 'True', F: 'False', NG: 'Not given' }[v]) + '</button>').join('') + '</div>';
-    else if (g.type === 'mh' || g.type === 'mi') inp = '<select data-q="' + it.n + '" style="margin-top:8px"' + (done ? ' disabled' : '') + '><option value="">—</option>' + g.options.map((o) => '<option value="' + esc(o[0]) + '"' + (ans[it.n] === o[0] ? ' selected' : '') + '>' + esc(o[0]) + '</option>').join('') + '</select>';
+    if (g.type === 'tfng' || g.type === 'ynng') inp = '<div class="seg" style="margin-top:8px">' + (g.type === 'ynng' ? ['Y', 'N', 'NG'] : ['T', 'F', 'NG']).map((v) => '<button type="button" data-q="' + it.n + '" data-v="' + v + '" class="' + (ans[it.n] === v ? 'on' : '') + '"' + (done ? ' disabled' : '') + '>' + ({ T: 'True', F: 'False', Y: 'Yes', N: 'No', NG: 'Not given' }[v]) + '</button>').join('') + '</div>';
+    else if (g.type === 'mh' || g.type === 'mi' || g.type === 'mf') inp = '<select data-q="' + it.n + '" style="margin-top:8px"' + (done ? ' disabled' : '') + '><option value="">—</option>' + g.options.map((o) => '<option value="' + esc(o[0]) + '"' + (ans[it.n] === o[0] ? ' selected' : '') + '>' + esc(o[0]) + '</option>').join('') + '</select>';
     else if (g.type === 'mcq') inp = '<div class="opts" style="margin-top:8px">' + it.opts.map((o) => '<button type="button" class="opt' + (ans[it.n] === o[0] ? ' sel' : '') + '" data-q="' + it.n + '" data-v="' + o[0] + '"' + (done ? ' disabled' : '') + '>' + esc(o) + '</button>').join('') + '</div>';
     else inp = '<input data-q="' + it.n + '" style="margin-top:8px" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(ans[it.n] || '') + '"' + (done ? ' disabled' : '') + '>';
     return inp;
   }
+  function mcmInput(g, ans, done) {
+    const ns = g.items.map((i) => i.n), pick = Number(g.pick) || g.items.length;
+    const chosen = ns.map((n) => String(ans[n] || '').toUpperCase()).filter(Boolean);
+    const full = chosen.length >= pick;
+    return '<div class="opts" data-mcm="' + ns.join(',') + '" data-pick="' + pick + '" style="margin-top:8px">' + g.opts.map((o) => { const v = String(o).trim()[0].toUpperCase(); const on = chosen.includes(v); return '<label class="opt opt-in' + (on ? ' sel' : '') + '"><input type="checkbox" value="' + esc(v) + '"' + (on ? ' checked' : '') + (done || (full && !on) ? ' disabled' : '') + '><span>' + esc(o) + '</span></label>'; }).join('') + '</div>';
+  }
   function bindQ(ans) {
+    $$('.opts[data-mcm]').forEach((box) => {
+      const ns = box.dataset.mcm.split(','), pick = Number(box.dataset.pick) || ns.length;
+      const boxes = Array.from(box.querySelectorAll('input[type=checkbox]'));
+      boxes.forEach((c) => { c.onchange = () => {
+        const on = boxes.filter((x) => x.checked).map((x) => x.value);
+        ns.forEach((n, k) => { ans[n] = on[k] || ''; });
+        boxes.forEach((x) => { x.parentNode.classList.toggle('sel', x.checked); x.disabled = on.length >= pick && !x.checked; });
+      }; });
+    });
     $$('button[data-q]').forEach((b) => { b.onclick = () => { ans[b.dataset.q] = b.dataset.v; $$('button[data-q="' + b.dataset.q + '"]').forEach((x) => x.classList.toggle('on', x === b)); $$('button.opt[data-q="' + b.dataset.q + '"]').forEach((x) => x.classList.toggle('sel', x === b)); }; });
     $$('select[data-q]').forEach((s) => { s.onchange = () => { ans[s.dataset.q] = s.value; }; });
     $$('input[data-q]').forEach((s) => { s.oninput = () => { ans[s.dataset.q] = s.value; }; });
@@ -1219,16 +1234,23 @@
   }
   function viewRead(id) {
     const p = P(); const t = READ.tests.find((x) => x.id === id) || (READ.weekly || []).find((x,i) => x.id === id && readingUnlocked(i)); if (!t) { location.hash = '#reading'; return; }
-    if (RS.id !== id) { RS.id = id; RS.ans = {}; RS.done = false; const last = (p.reads || []).filter((r) => r.id === id && r.ans).pop(); if (last) { RS.ans = Object.assign({}, last.ans); RS.done = true; } }
+    if (RS.id !== id) { RS.id = id; RS.ans = {}; RS.done = false; const last = (p.reads || []).filter((r) => r.id === id && r.ans && ReadingReview.fits(t, r)).pop(); if (last) { RS.ans = Object.assign({}, last.ans); RS.done = true; } }
     const ans = RS.ans; const done = RS.done;
-    const items = []; t.groups.forEach((g) => g.items.forEach((it) => items.push(Object.assign({ type: g.type }, it))));
+    const items = []; t.groups.forEach((g) => E.groupItems(g).forEach((it) => items.push(it)));
     const ok = (it) => E.checkAnswer(it, ans[it.n]);
     let h = head(t.title, esc(t.topic), back('#reading')) + (done ? '' : timerRow(t.minutes, 'r' + id));
     h += '<div class="card stack rtext">' + t.paras.map((x) => '<p style="margin:0"><b style="color:var(--acc)">' + x.k + '</b>&nbsp; ' + esc(x.t) + '</p>').join('') + '</div>';
     t.groups.forEach((g) => {
       h += '<h3>' + esc(g.title) + '</h3><p class="mut" style="margin:-4px 0 10px">' + esc(g.instr) + '</p>';
-      if (g.type === 'mh') h += '<div class="card mut" style="margin-bottom:10px">' + g.options.map((o) => '<div><b>' + esc(o[0]) + '</b>&nbsp; ' + esc(o[1]) + '</div>').join('') + '</div>';
-      h += '<div class="list">' + g.items.map((it) => {
+      if (g.text) h += '<div class="card rgap">' + esc(g.text) + '</div>';
+      if (g.type === 'mh' || g.type === 'mf') h += '<div class="card mut" style="margin-bottom:10px">' + g.options.map((o) => '<div><b>' + esc(o[0]) + '</b>&nbsp; ' + esc(o[1]) + '</div>').join('') + '</div>';
+      if (g.type === 'mcm') {
+        const its = E.groupItems(g), got = its.filter(ok).length, first = g.items[0].n;
+        h += '<div class="list"><div class="rowi" style="display:block"' + (done ? ' data-proof="' + first + '"' : '') + '><div><b>' + first + '–' + g.items[g.items.length - 1].n + '.</b> ' + esc(g.q && g.q !== g.instr ? g.q : '') + '</div>' + mcmInput(g, ans, done) +
+          (done ? '<div class="mut" style="margin-top:8px;color:var(--' + (got === its.length ? 'ok' : 'warn') + ')">' + (got === its.length ? '✓ Верно' : '✗ Верные ответы: <b>' + esc(its[0].a.join(', ')) + '</b>') + ' · ' + got + '/' + its.length + ' — ' + esc(g.items.map((x) => x.why).filter(Boolean)[0] || '') + '</div>' : '') + '</div></div>';
+        return;
+      }
+      h += '<div class="list">' + E.groupItems(g).map((it) => {
         const inp = qInput(g, it, ans, done);
         const fb = done ? '<div class="mut" style="margin-top:8px;color:var(--' + (ok(it) ? 'ok' : 'warn') + ')">' + (ok(it) ? '✓ Верно' : '✗ Верный ответ: <b>' + esc(Array.isArray(it.a) ? it.a[0] : it.a) + '</b>') + ' — ' + esc(it.why) + '</div>' : '';
         return '<div class="rowi" ' + (done ? 'data-proof="' + it.n + '"' : '') + ' style="display:block"><div><b>' + it.n + '.</b> ' + esc(it.q) + '</div>' + inp + fb + '</div>';
@@ -1255,7 +1277,7 @@
     const sub = $('#rsub'); if (sub) sub.onclick = () => {
       const un = items.filter((it) => !String(ans[it.n] || '').trim()).length;
       const fin = () => { RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); let types; try { types = typeof ReadingReview !== 'undefined' ? ReadingReview.breakdown(t, ans, E.checkAnswer) : undefined; } catch (e) { types = undefined; }
-        p.reads.push({ id, types, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); requestAnimationFrame(() => { const ring = document.querySelector('.rring'); if (ring) ring.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo(0, 0); }); };
+        p.reads.push({ id, rev: ReadingReview.revision(t) || undefined, types, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); requestAnimationFrame(() => { const ring = document.querySelector('.rring'); if (ring) ring.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo(0, 0); }); };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
     const again = () => { RS.ans = {}; RS.done = false; RS.painted = false; viewRead(id); window.scrollTo(0, 0); };

@@ -534,15 +534,83 @@
       hasOverview: /\b(overall|in general|it is clear|the most striking|generally)\b/.test(low),
     };
   }
-  /** Проверка ответа типа «короткий ответ»: регистр, пробелы, дефис/пробел не важны. */
-  const normAns = (s) => String(s || '').toLowerCase().replace(/[‐–—-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  function checkAnswer(item, given) {
-    const g = String(given || '').trim();
-    if (!g) return false;
-    if (Array.isArray(item.a)) return item.a.some((x) => normAns(x) === normAns(g));
-    return String(item.a).toLowerCase() === g.toLowerCase();
+  /** Проверка ответа: регистр, пробелы, дефис, апострофы, акценты, числа цифрами и словами, британское и американское написание. */
+  const NUMW = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+  const NUMLIM = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+  const OUR = 'colour honour favour behaviour neighbour labour flavour harbour humour rumour savour vapour odour armour endeavour rigour vigour glamour fervour clamour parlour valour tumour splendour'.split(' ');
+  const RE = 'centre metre litre fibre theatre calibre spectre sabre lustre meagre manoeuvre kilometre centimetre millimetre'.split(' ');
+  const IZE = 'organis realis recognis analys apologis civilis criticis emphasis finalis minimis maximis modernis specialis summaris utilis standardis urbanis industrialis globalis categoris authoris capitalis customis digitis memoris normalis optimis prioritis socialis sympathis visualis characteris colonis familiaris harmonis legalis localis mobilis privatis revolutionis stabilis symbolis synchronis computeris criminalis democratis economis equalis generalis hospitalis idealis immunis individualis institutionalis internationalis legitimis materialis neutralis personalis polaris popularis randomis rationalis regularis sanitis scrutinis sensitis subsidis terroris theoris tokenis unionis westernis'.split(' ');
+  const BRIT = { programme: 'program', grey: 'gray', defence: 'defense', offence: 'offense', licence: 'license', tyre: 'tire', jewellery: 'jewelry', aluminium: 'aluminum', catalogue: 'catalog', ageing: 'aging', plough: 'plow', mould: 'mold', sceptic: 'skeptic', sceptical: 'skeptical', travelling: 'traveling', travelled: 'traveled', traveller: 'traveler', cancelled: 'canceled', cancelling: 'canceling', labelled: 'labeled', modelling: 'modeling', modelled: 'modeled', levelled: 'leveled', fuelled: 'fueled', counselling: 'counseling', towards: 'toward', cosy: 'cozy', draught: 'draft', kerb: 'curb', pyjamas: 'pajamas', sulphur: 'sulfur', enrol: 'enroll', fulfil: 'fulfill', skilful: 'skillful', judgement: 'judgment', acknowledgement: 'acknowledgment', analogue: 'analog', dialogue: 'dialog', artefact: 'artifact', anaemia: 'anemia', oestrogen: 'estrogen', paediatric: 'pediatric', encyclopaedia: 'encyclopedia', mum: 'mom', maths: 'math', whilst: 'while', amongst: 'among' };
+  const SPELL = {};
+  OUR.forEach((w) => { SPELL[w] = w.replace(/our$/, 'or'); SPELL[w + 's'] = SPELL[w] + 's'; SPELL[w + 'ed'] = SPELL[w] + 'ed'; });
+  RE.forEach((w) => { const u = w.replace(/re$/, 'er'); SPELL[w] = u; SPELL[w + 's'] = u + 's'; });
+  IZE.forEach((w) => { const z = w === 'analys' ? 'analyz' : w.replace(/s$/, 'z'); ['e', 'ed', 'es', 'ing', 'ation', 'ations', 'er', 'ers'].forEach((x) => { SPELL[w + x] = z + x; }); });
+  Object.keys(BRIT).forEach((w) => { SPELL[w] = BRIT[w]; });
+  const wordsToDigits = (toks) => {
+    const out = [];
+    let prevWord = false;
+    toks.forEach((t) => {
+      if (Object.prototype.hasOwnProperty.call(NUMW, t)) {
+        const v = NUMW[t];
+        const last = out[out.length - 1];
+        if (prevWord && v >= 1 && v <= 9 && /^[2-9]0$/.test(last)) out[out.length - 1] = String(Number(last) + v); else out.push(String(v));
+        prevWord = true; return;
+      }
+      if (t === 'hundred' || t === 'thousand') {
+        const m = t === 'hundred' ? 100 : 1000;
+        const last = out[out.length - 1];
+        if (prevWord && /^\d+$/.test(last) && Number(last) < m) out[out.length - 1] = String(Number(last) * m); else if (/^\d+$/.test(last || '') && Number(last) < m) out[out.length - 1] = String(Number(last) * m); else out.push(String(m));
+        prevWord = true; return;
+      }
+      out.push(t); prevWord = false;
+    });
+    return out;
+  };
+  const normAns = (s) => {
+    let t = String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    t = t.replace(/[‐‑–—−\-_]/g, ' ').replace(/[’‘`´']/g, '');
+    t = t.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.');
+    t = t.replace(/[£$€%]/g, '');
+    t = t.replace(/(\d)([.:])(?=\d)/g, '$1\u0001').replace(/[^a-z0-9 \u0001]/g, '').replace(/\u0001/g, '.');
+    const toks = t.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).map((w) => SPELL[w] || w);
+    return wordsToDigits(toks).join(' ');
+  };
+  const ARTICLE = /^(a|an|the) /;
+  /** Лимит слов из задания: «NO MORE THAN TWO WORDS» → 2, «ONE WORD ONLY» → 1; нет лимита → 0. */
+  function wordLimit(instr) {
+    const m = String(instr || '').match(/\b(?:no more than\s+)?(one|two|three|four|five|\d)\s+words?\b/i);
+    if (!m) return 0;
+    const w = m[1].toLowerCase();
+    const n = NUMLIM[w] || Number(w) || 0;
+    return n && /and\/or a number/i.test(m.input) ? n + 1 : n;
   }
-
+  const EXACT = /^(?:t|f|ng|y|n|[a-h]|[ivx]{1,5})$/i;
+  const wordCount = (g) => g.trim().split(/\s+/).filter(Boolean).length;
+  function checkAnswer(item, given) {
+    const g = String(given == null ? '' : given).trim();
+    if (!g) return false;
+    const raw = [].concat(item.a);
+    if (!Array.isArray(item.a) && EXACT.test(String(item.a).trim())) return String(item.a).trim().toLowerCase() === g.toLowerCase();
+    const keys = [];
+    raw.forEach((k) => { const sk = String(k).trim(); if (/^\d+\/\d+$/.test(sk)) keys.push(sk); else sk.split(/\s*\/\s*/).forEach((x) => { if (x) keys.push(x); }); });
+    const ng = normAns(g);
+    if (!ng) return false;
+    const limit = Number(item.limit) || 0;
+    const hit = keys.some((k) => {
+      const nk = normAns(k);
+      if (!nk) return false;
+      if (nk === ng) return !limit || wordCount(g) <= limit;
+      if (!ARTICLE.test(nk) && ARTICLE.test(ng) && ng.replace(ARTICLE, '') === nk) return !limit || wordCount(g.replace(/^\s*(a|an|the)\s+/i, '')) <= limit;
+      return false;
+    });
+    return hit;
+  }
+  /** Задания группы для проверки: у completion добавляется лимит слов, у «choose TWO/THREE» — все верные буквы группы. */
+  function groupItems(g) {
+    const keys = g.type === 'mcm' ? Array.from(new Set(g.items.reduce((a, i) => a.concat(i.a), []).map((x) => String(x).trim().toUpperCase()))) : null;
+    const limit = g.type === 'sc' ? wordLimit(g.instr) : 0;
+    return g.items.map((i) => Object.assign({ type: g.type }, i, keys ? { a: keys } : {}, limit ? { limit } : {}));
+  }
 
   // ---------- Разбор ответа ИИ-экзаменатора ----------
   const CRIT = [['c1', /(task response|task achievement|fluency and coherence)/i], ['c2', /(coherence and cohesion|lexical resource)/i], ['c3', /(lexical resource|grammatical range)/i], ['c4', /(grammatical range and accuracy|pronunciation)/i]];
@@ -798,6 +866,6 @@
     (marks || []).forEach((m) => { if (!m || m.src !== src || !m.text) return; const tx = String(m.text).trim(); if (tx.split(/\s+/).length > 4 || /[.!?;:]/.test(tx)) return; const k = String(m.text).toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(m); });
     return out;
   }
-  const api = { listenSenseOk, listeningWords, readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
+  const api = { listenSenseOk, listeningWords, readWords, progressRows, touched, orderChunks, pairSet, ctxParts, findCtx, exAll, exIdx, exOf, exTr, SK, PHASES, pd, fmt, addDays, daysBetween, weekNo, phaseFor, errorSeverity, weights, dayTasks, newCard, dueCards, review, overall, rawToBand, isWord, plain, lrMode, lrRate, master, unmaster, reviewMastered, contexts, buildSession, pickFresh, GROUPS, GROUP_LABEL, MAIN_GROUPS, group, inGroup, choices, typeCheck, recallPrompt, recallHint, checkRecall, hintOf, drillQueue, form, pickNext, mcq, checkSentence, GAPS, analyseText, checkAnswer, normAns, wordLimit, groupItems, parseFeedback, errDrillable, normFix, errInit, errDue, errCheck, errRate, EI, CEF, cefOf, cefRank, PL_GRAM, placementItems, placementScore, placementSkills, studyTick, STUDY_IDLE, sentenceTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
