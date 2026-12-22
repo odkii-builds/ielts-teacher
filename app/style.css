@@ -347,3 +347,5 @@ mark.ans sup{font-size:10px;font-weight:800;margin-left:2px;opacity:.85}
 .rbar-in{flex-wrap:wrap}.rbar-in #rnext{flex:1 1 100%}.rbar-in #rlist{flex:1;white-space:nowrap;min-height:52px;border-radius:14px}
 .rgap{margin-bottom:10px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
 .opt-in{display:flex;align-items:flex-start;gap:10px;cursor:pointer}.opt-in input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--acc)}.opt-in span{flex:1}
+
+.seg button.on[data-q]{background:var(--acc);color:var(--accfg);font-weight:700;box-shadow:none}.seg button.on[data-q]:disabled{opacity:1}
