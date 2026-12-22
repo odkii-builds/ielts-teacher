@@ -133,6 +133,10 @@ window.Cloud = (function () {
       if (!shouldSendEvent(eventFlag())) return { ok: true, skipped: true };
       return call('ev', { token: tok(), k });
     },
+    // Обезличенная статистика: ответ не читаем, ошибки не мешают приложению
+    async track(items) {
+      await fetch(API, { method: 'POST', keepalive: true, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ a: 'track', token: tok() || undefined, items }) });
+    },
     async trial(dev) { return call('trial_start', { token: tok(), dev }); },
     async refInfo() { return call('ref_info', { token: tok() }); },
     async tgLink() { return call('tg_link', { token: tok() }); },

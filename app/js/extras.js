@@ -35,6 +35,7 @@
       '<button class="btn sm nb-b" id="nbo" style="' + (inq && !nt ? '' : 'background:linear-gradient(110deg,#0045fd,#3d9bff,#ff5fa2);color:#fff;') + '">' + label + '</button></div></div>';
   }
   function clubSheet() {
+    window.Usage?.screen('club');
     const mask = (em) => { const m = /^(.)[^@]*(@.+)$/.exec(String(em || '')); return m ? m[1] + '***' + m[2] : ''; };
     const row = (path, title, detail) => '<div class="rowi"><svg class="i" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" style="flex:none;color:var(--acc)"><path d="' + path + '"/></svg><div class="grow"><b>' + title + '</b><div class="mut">' + detail + '</div></div></div>';
     const cst = (window.Paid && Paid.clubInfo && Paid.clubInfo()) || { k: 'soon', chip: 'Набор 11.12 в 12:00' };

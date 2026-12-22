@@ -64,6 +64,7 @@
       p.writes = p.writes || [];
       const text = String(d.text || '').slice(0, 6000);
       if (p.writes.some((w) => w.id === d.wid && w.text === text)) return;
+      window.Usage?.done(d.wid);
       p.writes.push({ id: d.wid, date: today(), words: (text.match(/[A-Za-z’'-]+/g) || []).length, text });
       save();
     } catch (x) { /* ignore */ }
@@ -1081,7 +1082,7 @@
         ltCheck(text).then((ms) => { const b = $('#ltb'); if (b) b.innerHTML = ltHtml(text, ms); });
         $('#wcp').onclick = () => { copyText(buildPrompt(k, q, text)); };
         if (window.Paid) Paid.bind({ kind: k, question: q, text, wid: id });
-        $('#wsv').onclick = () => { p.writes.push({ id, date: today(), words: a.words, text: text.slice(0, 6000) }); save(); closeSheet(); toast('Попытка сохранена'); };
+        $('#wsv').onclick = () => { window.Usage?.done(id); p.writes.push({ id, date: today(), words: a.words, text: text.slice(0, 6000) }); save(); closeSheet(); toast('Попытка сохранена'); };
         $('#wsc').onclick = () => importSheet(p, k, id);
       });
     };
@@ -1276,7 +1277,7 @@
     bindQ(ans);
     const sub = $('#rsub'); if (sub) sub.onclick = () => {
       const un = items.filter((it) => !String(ans[it.n] || '').trim()).length;
-      const fin = () => { RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); let types; try { types = typeof ReadingReview !== 'undefined' ? ReadingReview.breakdown(t, ans, E.checkAnswer) : undefined; } catch (e) { types = undefined; }
+      const fin = () => { window.Usage?.done(id); RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); let types; try { types = typeof ReadingReview !== 'undefined' ? ReadingReview.breakdown(t, ans, E.checkAnswer) : undefined; } catch (e) { types = undefined; }
         p.reads.push({ id, rev: ReadingReview.revision(t) || undefined, types, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); requestAnimationFrame(() => { const ring = document.querySelector('.rring'); if (ring) ring.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo(0, 0); }); };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
@@ -1440,7 +1441,7 @@
       const fin = () => {
         stopSpeech(); LS.done = true; const raw = items.filter(ok).length;
         p.listens.push({ id: key, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: pn ? null : E.rawToBand('listening', raw) });
-        save(); LS.painted = false; viewListen(id, pn); window.scrollTo(0, 0);
+        window.Usage?.done(id); save(); LS.painted = false; viewListen(id, pn); window.scrollTo(0, 0);
       };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
@@ -1672,16 +1673,17 @@
     $('#tmore').onclick = () => openSheet('<div class="stack" style="padding-top:4px">' + MORE.map(([k, n, ic, d]) => '<a class="card mode' + (k === 'reading' ? ' mode-hl' : '') + '" href="#' + k + '"><span class="mic">' + ic + '</span><span class="grow"><b>' + n + '</b><span class="mut">' + d + '</span></span></a>').join('') + '</div>', (el) => { el.querySelectorAll('a').forEach((a) => { a.onclick = () => closeSheet(); }); if (window.OdkiiBadge) OdkiiBadge.mount(el); });
   }
   function route(animate) {
-    if (!user) return viewAuth();
+    if (!user) { window.Usage?.screen('auth'); return viewAuth(); }
     closeSheet(true); stopSpeech();
     const parts = (location.hash || '#today').slice(1).split('/'); const tab = parts[0];
-    if (!DB.active || !P()) { $('#tabs').hidden = true; return viewOnboarding(); }
+    if (!DB.active || !P()) { $('#tabs').hidden = true; window.Usage?.screen('onboarding'); return viewOnboarding(); }
     const destination = user.id !== 'demo-preview' && Cloud.takeDestination();
     if (destination && location.hash !== '#' + destination) {
       location.hash = '#' + destination;
       return;
     }
     renderTabs(tab);
+    window.Usage?.route(location.hash || '#today');
     if (tab === 'club' && window.Paid && Paid.enabled) {
       history.replaceState(history.state, '', location.pathname + location.search + '#today');
       renderTabs('today');
@@ -1772,7 +1774,7 @@
     if (n) { sess = null; save(); } return n;
   }
   const drillWords = (ids) => { cst.only = ids.slice(); cst.tab = 'drill'; cst.dmode = 'rev'; cst.dr = null; if (location.hash === '#cards') route(); else location.hash = '#cards'; };
-  window.Ctx = { drillWords, wordKnown, wordTr, writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
+  window.Ctx = { userId: () => user && user.id, drillWords, wordKnown, wordTr, writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
   if (window.Next && Next.more.length) MORE.splice(MORE.length - 1, 0, ...Next.more);
   init();
 })();

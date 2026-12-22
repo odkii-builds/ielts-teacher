@@ -718,6 +718,7 @@ window.Paid = (function () {
     });
   }
   async function premium(sec) {
+    window.Usage?.screen('premium');
     const tx = sec === 'LT', any = !tx && !/^[LRW]$/.test(sec || ''); sec = tx ? 'L' : any ? 'R' : sec; ev(tx ? 'prem_sheet_tx' : any ? 'prem_sheet_any' : 'prem_sheet_' + sec);
     await Promise.all([fresh(true), loadOffer()]);
     if (ent.prem) return premiumActive(sec);
@@ -837,6 +838,7 @@ window.Paid = (function () {
   }
   function bindRot(el) { const b = el.querySelector('[data-rot]'); if (b) b.onclick = () => (b.dataset.rot === 'invite' ? (location.hash = '#club-invite') : rotGo(b.dataset.rot)); }
   async function paywall(initial, sec) {
+    window.Usage?.screen('paywall');
     let sel = 'prem'; PROMO = null; SHOPSEC = /^[LRW]$/.test(sec || '') ? sec : '';
     if (real()) {
       const pc = LS('ielts_pd_pcode') || '';
@@ -1064,7 +1066,7 @@ window.Paid = (function () {
   }
 
   return {
-    enabled, preview: PREVIEW, nyBanner, rotSlot, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
+    enabled, ent: () => ent, preview: PREVIEW, nyBanner, rotSlot, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
     init(h) {
       H = { ...h, openSheet(html, mount) {
         h.openSheet(html, el => {
