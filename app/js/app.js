@@ -1123,6 +1123,20 @@
     else inp = '<input data-q="' + it.n + '" style="margin-top:8px" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(ans[it.n] || '') + '"' + (done ? ' disabled' : '') + '>';
     return inp;
   }
+  /* Пропуски прямо в тексте, как в компьютерном IELTS. Первая строка — заголовок, строки без маркера — подзаголовки. */
+  const gapW = (v) => Math.min(20, Math.max(8, String(v || '').length * 1.12 + 1.5)).toFixed(1) + 'ch'; // поле растёт вместе с ответом
+  document.addEventListener('input', (e) => { if (e.target.classList && e.target.classList.contains('gapin')) { e.target.style.width = gapW(e.target.value); e.target.classList.toggle('f', !!e.target.value); } });
+  function gapText(g, ans, done, ok) {
+    const by = {}; E.groupItems(g).forEach((it) => { by[it.n] = it; });
+    // Номер стоит на линии пропуска, ответ встаёт на его место. После сдачи номер уходит перед ответом: по нему ищут разбор ниже.
+    const field = (n) => '<span class="gp">' + (done ? '<sup>' + n + '</sup>' : '') + '<input class="gapin' + (done ? (ok(by[n]) ? ' ok' : ' bad') : (ans[n] ? ' f' : '')) + '" style="width:' + gapW(ans[n]) + '" data-q="' + n + '" placeholder="' + (done ? '' : n) + '" aria-label="Ответ ' + n + '" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(ans[n] || '') + '"' + (done ? ' disabled' : '') + '>';
+    const row = (t) => '<p>' + esc(t).replace(/\((\d+)\) _____( ?[.,;:!?])?/g, (m, n, z) => (by[n] ? field(n) + (z || '').trim() + '</span>' : m)) + '</p>';
+    return g.text.split('\n').map((line, k) => {
+      const has = /_____/.test(line), bullet = /^•/.test(line);
+      if (!has && !bullet && line.length <= 60) return '<div class="' + (k === 0 ? 'gh' : 'gs') + '">' + esc(line) + '</div>';
+      return row(line.replace(/^• /, ''));
+    }).join('');
+  }
   function mcmInput(g, ans, done) {
     const ns = g.items.map((i) => i.n), pick = Number(g.pick) || g.items.length;
     const chosen = ns.map((n) => String(ans[n] || '').toUpperCase()).filter(Boolean);
@@ -1243,7 +1257,10 @@
     h += '<div class="card stack rtext">' + t.paras.map((x) => '<p style="margin:0"><b style="color:var(--acc)">' + x.k + '</b>&nbsp; ' + esc(x.t) + '</p>').join('') + '</div>';
     t.groups.forEach((g) => {
       h += '<h3>' + esc(g.title) + '</h3><p class="mut" style="margin:-4px 0 10px">' + esc(g.instr) + '</p>';
-      if (g.text) h += '<div class="card rgap">' + esc(g.text) + '</div>';
+      const inline = !!g.text && g.type === 'sc' && g.items.every((it) => g.text.includes('(' + it.n + ') _____'));
+      if (inline) h += '<div class="card rgap">' + gapText(g, ans, done, ok) + '</div>';
+      else if (g.text) h += '<div class="card rgap rgap-t">' + esc(g.text) + '</div>';
+      if (inline && !done) return;
       if (g.type === 'mh' || g.type === 'mf') h += '<div class="card mut" style="margin-bottom:10px">' + g.options.map((o) => '<div><b>' + esc(o[0]) + '</b>&nbsp; ' + esc(o[1]) + '</div>').join('') + '</div>';
       if (g.type === 'mcm') {
         const its = E.groupItems(g), got = its.filter(ok).length, first = g.items[0].n;
@@ -1252,9 +1269,9 @@
         return;
       }
       h += '<div class="list">' + E.groupItems(g).map((it) => {
-        const inp = qInput(g, it, ans, done);
+        const inp = inline ? '' : qInput(g, it, ans, done);
         const fb = done ? '<div class="mut" style="margin-top:8px;color:var(--' + (ok(it) ? 'ok' : 'warn') + ')">' + (ok(it) ? '✓ Верно' : '✗ Верный ответ: <b>' + esc(Array.isArray(it.a) ? it.a[0] : it.a) + '</b>') + ' — ' + esc(it.why) + '</div>' : '';
-        return '<div class="rowi" ' + (done ? 'data-proof="' + it.n + '"' : '') + ' style="display:block"><div><b>' + it.n + '.</b> ' + esc(it.q) + '</div>' + inp + fb + '</div>';
+        return '<div class="rowi" ' + (done ? 'data-proof="' + it.n + '"' : '') + ' style="display:block"><div><b>' + it.n + '.</b> ' + esc(inline ? (ans[it.n] || 'нет ответа') : it.q) + '</div>' + inp + fb + '</div>';
       }).join('') + '</div>';
     });
     if (done) {
