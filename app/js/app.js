@@ -409,10 +409,10 @@
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (ev) => ev.preventDefault())); // iOS: без щипкового зума
   // ---------- Попап слова: перевод + транскрипция ----------
   let LEX = null, lexP = null;
-  const lexLoad = () => lexP || (lexP = fetch('data/lex.json?v=2').then((r) => { if (!r.ok) throw Error('dictionary'); return r.json(); }).then((j) => (LEX = j)).catch(() => { lexP = null; return {}; }));
+  const lexLoad = () => lexP || (lexP = fetch('data/lex.json?v=3').then((r) => { if (!r.ok) throw Error('dictionary'); return r.json(); }).then((j) => (LEX = j)).catch(() => { lexP = null; return {}; }));
   const onlineTr = async (w) => {
-    const k = 'tr_' + w; try { const c = localStorage.getItem(k); if (c) return c; } catch (e) { /* */ }
-    try { const j = await (await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(w) + '&langpair=en|ru')).json(); const t = j && j.responseData && j.responseData.translatedText; if (t && !/MYMEMORY|INVALID|QUERY/i.test(t)) { try { localStorage.setItem(k, t); } catch (e) { /* */ } return t.toLowerCase(); } } catch (e) { /* */ }
+    const k = 'tr_' + w; try { const c = localStorage.getItem(k); if (c && /[а-яё]/i.test(c)) return c; } catch (e) { /* */ }
+    try { const j = await (await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(w) + '&langpair=en|ru')).json(); const t = j && j.responseData && j.responseData.translatedText; if (t && /[а-яё]/i.test(t) && !/MYMEMORY|INVALID|QUERY/i.test(t)) { try { localStorage.setItem(k, t); } catch (e) { /* */ } return t.toLowerCase(); } } catch (e) { /* */ }
     return '';
   };
   const speak = (w) => { try { const u = new SpeechSynthesisUtterance(w); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } };
@@ -1783,9 +1783,10 @@
   const wordKnown = (term) => { const k = term.toLowerCase(); return P().cards.some((c) => c.t && c.t.toLowerCase() === k && (c.seen || !DECKIDS.has(c.id))); };
   // Перевод слова: словарь приложения, затем онлайн (для блока «Слова из текста»)
   async function wordTr(term) {
-    const lx = await lexLoad(); const e = lx[term.toLowerCase()] || []; let tr = e[1] || '';
-    if (!tr) { try { tr = (await onlineTr(term)) || ''; } catch (er) { tr = ''; } }
-    return tr;
+    const lx = await lexLoad(); const w = term.toLowerCase();
+    const forms = [w, w.replace(/ies$/, 'y'), w.replace(/(ch|sh|x|ss)es$/, '$1'), w.length > 3 && !/(ss|us|is|ws)$/.test(w) ? w.replace(/s$/, '') : w];
+    const hit = forms.map((f) => lx[f] && lx[f][1]).find(Boolean); if (hit) return hit;
+    try { return (await onlineTr(term)) || ''; } catch (er) { return ''; }
   }
   async function addFromReading(term, ctx) {
     const p = P(); if (wordKnown(term)) return 'dup';

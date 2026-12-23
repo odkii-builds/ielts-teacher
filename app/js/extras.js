@@ -186,9 +186,12 @@
     bar.querySelector('#nkeep').onclick = () => { window.getSelection().removeAllRanges(); hideDel(); };
     bar.querySelector('#ndel').onclick = () => {
       const s = S(); const cid = cardOf(mk); s.marks = s.marks.filter((x) => x.id !== mk.id); if (cid) C().removeCard(cid); C().save(); window.getSelection().removeAllRanges();
-      document.querySelectorAll('.rtext mark.hl').forEach((el) => { if (el.textContent.toLowerCase() === mk.text.toLowerCase()) el.replaceWith(document.createTextNode(el.textContent)); });
-      const h = document.querySelector('.rtext'); if (h) h.normalize(); hideDel(); C().toast('Удалено из карточек');
+      repaint(); hideDel(); C().toast('Удалено из карточек');
     };
+  }
+  function repaint() {
+    const v = document.getElementById('view'); const h = v && v.querySelector('.rtext'); if (!h) return;
+    unpen(v); h.querySelectorAll('mark.hl').forEach((el) => el.replaceWith(...el.childNodes)); h.normalize(); decorate(v); paintPens(v);
   }
   function hideDel() { clearTimeout(delT); delete bar.dataset.mode; delete bar.dataset.mid; bar.hidden = true; }
   document.addEventListener('click', (e) => {
@@ -201,13 +204,22 @@
     const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const r = sel.getRangeAt(0); const a = r.commonAncestorContainer; const el = a.nodeType === 1 ? a : a.parentElement;
     const host = el && el.closest && el.closest('.rtext'); if (!host || host.dataset.listenSource) return null;
-    const raw = sel.toString(); const text = raw.trim(); if (!text || text.length > 400) return null;
+    const raw = r.toString(); const text = raw.trim(); if (!text || text.length > 400) return null;
     const pre = r.cloneRange(); pre.selectNodeContents(host); pre.setEnd(r.startContainer, r.startOffset);
     const start = pre.toString().length + raw.search(/\S/);
     return { start, end: start + text.length };
   }
-  function addPen(src) {
-    const i = penInfo(); if (!i) return;
+  /** Выделение всегда по целым словам: iOS часто не дотягивает до последней буквы. */
+  function snapWords(t, a, b) {
+    const w = (c) => !!c && /[\p{L}\p{N}'’-]/u.test(c);
+    while (a < b && /\s/.test(t[a] || '')) a++;
+    while (b > a && /\s/.test(t[b - 1] || '')) b--;
+    while (a > 0 && w(t[a - 1]) && w(t[a])) a--;
+    while (b < t.length && w(t[b - 1]) && w(t[b])) b++;
+    return { start: a, end: b };
+  }
+  function addPen(src, kept) {
+    const i = penInfo() || kept; if (!i) return;
     const s = S(); s.pens = s.pens.filter((x) => !(x.src === src && x.start < i.end && x.end > i.start));
     s.pens.push({ src, start: i.start, end: i.end }); C().save();
     window.getSelection().removeAllRanges(); bar.hidden = true; paintPens(document.getElementById('view'));
@@ -219,9 +231,11 @@
     const pens = S().pens.filter((x) => x.src === m[1]); if (!pens.length) return;
     const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT); const nodes = []; let off = 0;
     while (walker.nextNode()) { const n = walker.currentNode; nodes.push({ n, off }); off += n.length; }
-    for (const p of pens) {
+    const full = host.textContent;
+    for (const p of pens.slice().sort((x, y) => y.start - x.start)) {
+      const sn = snapWords(full, p.start, p.end);
       for (const { n, off: o } of nodes) {
-        const a = Math.max(p.start, o), b = Math.min(p.end, o + n.length); if (a >= b || !n.parentNode) continue;
+        const a = Math.max(sn.start, o), b = Math.min(sn.end, o + n.length); if (a >= b || !n.parentNode) continue;
         if (!n.textContent.slice(a - o, b - o).trim()) continue;
         const r = document.createRange(); r.setStart(n, a - o); r.setEnd(n, b - o);
         const mk = document.createElement('mark'); mk.className = 'pen'; mk.dataset.ps = p.start;
@@ -244,13 +258,15 @@
     const sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
     showPen(m[1], el.dataset.ps);
   });
-  let selT = 0;
+  let selT = 0; let hold = 0;
+  ['pointerdown', 'touchstart'].forEach((ev) => bar.addEventListener?.(ev, () => { hold = Date.now() + 900; }, { passive: true }));
   const IC = (d) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const IC_PEN = IC('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>');
   const IC_PLUS = IC('<path d="M12 5v14M5 12h14"/>');
   const IC_X = IC('<path d="M18 6 6 18M6 6l12 12"/>');
   function closeBar() { window.getSelection().removeAllRanges(); bar.hidden = true; }
   function refreshBar() {
+    if (Date.now() < hold) { clearTimeout(selT); selT = setTimeout(refreshBar, hold - Date.now() + 20); return; }
     if (!/^#read\//.test(location.hash)) { hideDel(); return; }
     if (bar.dataset.mode === 'pen') return;
     const i = selInfo();
@@ -262,14 +278,15 @@
       if (pi && pm) {
         bar.innerHTML = '<div class="sb-b sb-2"><button class="pen-b">' + IC_PEN + '<span>Выделить маркером</span></button><button class="sb-x">' + IC_X + '<span>Отмена</span></button></div>'; bar.hidden = false;
         const pbs = bar.querySelectorAll('button'); pbs.forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); });
-        pbs[0].onclick = () => addPen(pm[1]); pbs[1].onclick = closeBar;
+        pbs[0].onclick = () => { hold = 0; addPen(pm[1], pi); }; pbs[1].onclick = () => { hold = 0; closeBar(); };
         return;
       }
       bar.hidden = true; return;
     }
     bar.innerHTML = '<div class="sb-w">«' + esc(i.text) + '»</div><div class="sb-b sb-3"><button class="pen-b" data-pen="1">' + IC_PEN + '<span>Маркер</span></button><button class="sb-add">' + IC_PLUS + '<span>В карточки</span></button><button class="sb-x" aria-label="Закрыть">' + IC_X + '</button></div>';
     bar.hidden = false;
-    bar.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => { if (b.dataset.pen) { const pm = /^#read\/(.+)$/.exec(location.hash); if (pm) addPen(pm[1]); return; } if (b.classList.contains('sb-x')) { closeBar(); return; } addMark(selInfo() || i, 'unk'); }; });
+    const kept = penInfo();
+    bar.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => { hold = 0; if (b.dataset.pen) { const pm = /^#read\/(.+)$/.exec(location.hash); if (pm) addPen(pm[1], kept); return; } if (b.classList.contains('sb-x')) { closeBar(); return; } addMark(selInfo() || i, 'unk'); }; });
   }
   document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(refreshBar, 120); });
   ['touchend', 'pointerup', 'mouseup'].forEach((ev) => document.addEventListener(ev, () => { clearTimeout(selT); selT = setTimeout(refreshBar, 250); }, { passive: true }));

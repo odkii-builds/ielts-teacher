@@ -167,6 +167,7 @@ number-flow.nf{--number-flow-char-height:.95em}
 .sb-b .sb-x{background:var(--s2);color:var(--mut);padding:6px}
 mark.pen{background:#fde047;color:#18181b;border-radius:3px;padding:0 1px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .selbar .pen-b{background:var(--acc);color:#fff}
+mark.hl:has(mark.pen){background:none;padding:0}
 mark.hl{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px 0 var(--acc)}
 .dw.done{opacity:.92}
 .dst{display:grid;grid-template-columns:1fr 1fr;gap:6px}
