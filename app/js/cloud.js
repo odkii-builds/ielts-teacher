@@ -71,6 +71,7 @@ window.Cloud = (function () {
     if (!query.has(name) || typeof history === 'undefined') return;
     try { const url = new URL(location.href); url.searchParams.delete(name); history.replaceState(history.state, '', url.href); } catch (e) { /* адрес останется прежним */ }
   }
+  const destination = () => link.go; // куда ведёт ссылка: можно посмотреть до входа, переход не тратится
   function takeDestination() {
     const go = link.go || (giftWanted() ? 'gift' : '');
     if (!go) return '';
@@ -145,7 +146,7 @@ window.Cloud = (function () {
     // Состояние одного своего заказа: 'paid' | 'new' | null (не найден)
     async orderStatus(inv) { const o = (await call('my_orders', { token: tok(), inv })).orders.find((x) => x.inv === Number(inv)); return o ? o.status : null; },
     shouldSendEvent,
-    sendVisits, takeDestination, giftCode, giftWant, giftClear,
+    sendVisits, destination, takeDestination, giftCode, giftWant, giftClear,
     // Подарочные сертификаты: карточка по коду (и без входа), мои купленные, включить на своём аккаунте
     async giftInfo(code) { return call('gift_info', { code }); },
     async giftMine() { return call('gift_mine', { token: tok() }); },
