@@ -1703,6 +1703,7 @@
 
   const passwordEyeIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg>';
   // Шаг 2 регистрации: код из письма
+  const LATE = 'Сейчас много писем. Код придёт в течение 5–10 минут, не закрывай страницу. Или вернись назад и войди через Яндекс.';
   function codeStep(em, pw, reset = false) {
     $('.auth')?.classList.add('code'); if ($('#ahead')) $('#ahead').textContent = 'Введи код из письма';
     if (reset) {
@@ -1733,7 +1734,7 @@
     let t = 60, iv = null;
     const tick = () => { const r = resend; if (!r.isConnected) { clearInterval(iv); return; } if (t > 0) { r.disabled = true; r.textContent = 'Отправить код ещё раз через ' + t + ' с'; t--; } else { clearInterval(iv); r.disabled = false; r.textContent = 'Отправить код ещё раз'; } };
     iv = setInterval(tick, 1000); tick();
-    $('#ares').onclick = async () => { t = 60; iv = setInterval(tick, 1000); tick(); try { await (reset ? Cloud.resetCode(em) : Cloud.signupCode(em)); $('#aerr').style.color = ''; $('#aerr').textContent = 'Код отправлен ещё раз'; } catch (e) { $('#aerr').textContent = String(e.message || e); } };
+    $('#ares').onclick = async () => { t = 60; iv = setInterval(tick, 1000); tick(); try { const sc = await (reset ? Cloud.resetCode(em) : Cloud.signupCode(em)); $('#aerr').style.color = ''; $('#aerr').textContent = sc && sc.queued ? LATE : 'Код отправлен ещё раз'; } catch (e) { $('#aerr').textContent = String(e.message || e); } };
     $('#aback').onclick = () => { clearInterval(iv); if (reset) recoverPassword(em); else viewAuth(); };
     inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); };
     $('#af').onsubmit = async (e) => {
@@ -1802,7 +1803,7 @@
         const em = $('#ae').value.trim(), pw = $('#ap').value;
         if (signup && !$('#acons').checked) $('#anote').classList.add('bad'); else $('#anote')?.classList.remove('bad');
         if (signup && !$('#acons').checked) throw new Error('Для регистрации нужно согласие на обработку данных');
-        if (signup) { const sc = await Cloud.signupCode(em); if (sc.required) { b.disabled = false; return codeStep(em, pw); } }
+        if (signup) { const sc = await Cloud.signupCode(em); if (sc.required) { b.disabled = false; codeStep(em, pw); if (sc.queued) { $('#aerr').style.color = ''; $('#aerr').textContent = LATE; } return; } }
         const r = signup ? await Cloud.signUp(em, pw) : await Cloud.signIn(em, pw);
         if (r.error) throw r.error;
         if (!r.data.session) { $('#af').innerHTML = '<p style="font-size:17px">Письмо отправлено на <b>' + esc(em) + '</b>.</p><p class="mut">Открой его и перейди по ссылке, чтобы подтвердить аккаунт. После перехода ты сразу окажешься в приложении — входить заново не нужно. Не пришло? Проверь «Спам».</p>'; return; }

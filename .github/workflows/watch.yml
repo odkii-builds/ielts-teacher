@@ -1,0 +1,21 @@
+name: Сторож
+# Снаружи проверяет сайт и сервер. Упало — GitHub пришлёт письмо. Нужен на случай, если лежит сам сервер и пуш отправить некому.
+on:
+  schedule: [{ cron: '7,27,47 * * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Сайт
+        run: curl -fsS --retry 4 --retry-all-errors --retry-delay 20 -m 20 https://ielts.odkii-builds.ru/ | grep -q 'js/app.js'
+      - name: Сервер, база и таймер
+        run: |
+          for i in 1 2 3 4; do
+            r=$(curl -sS -m 20 -X POST -H 'content-type: text/plain' -d '{"a":"health"}' https://functions.yandexcloud.net/d4ea11hmfpfku2eldtqo || true); echo "$r"
+            if echo "$r" | jq -e '.error == "unknown action" or (.ok and .tick_min != null and .tick_min <= 20)' >/dev/null; then exit 0; fi
+            sleep 25
+          done
+          exit 1
