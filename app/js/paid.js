@@ -1186,6 +1186,13 @@ window.Paid = (function () {
     // Для других экранов (оценка уровня, прогресс): доступен ли пробный, открыть пробный или окно Premium
     canTrial() { return enabled && trialOk(); },
     isPrem() { return !!ent.prem; },
+    planStatus() {
+      if (window.Paid.canTrial()) return { trial: true, label: '' };
+      if (!ent.prem) return { trial: false, label: '' };
+      const end = new Date(ent.premium_until || ent.club_until || '');
+      return { trial: false, label: Number.isFinite(end.getTime()) ? 'до ' + end.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : 'Активен' };
+    },
+    tgOpen,
     openTrial(from) { ev('trial_view_' + (from || 'other')); trialScreen(); },
     openPremium(sec) { return premium(sec || ''); },
         wowBind() { const b = document.getElementById('pdwow'); if (b) b.onclick = () => { ev('wow_click'); if (trialOk()) trialScreen(); else premium(b.dataset.sec); }; },

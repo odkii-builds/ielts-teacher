@@ -33,6 +33,16 @@
     right: '<path d="M9 5l7 7-7 7"/>',
     chev: '<path d="M9 5l7 7-7 7"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    bell: '<path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 6.5H4c0-.5 2-1.5 2-6.5z"/><path d="M10 19.5a2.200 2.200 0 0 0 4 0"/>',
+    book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/>',
+    chart: '<path d="M4 20h16M7 16v-4M12 16V7M17 16V4"/>',
+    stack: '<path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12.5l8.5 4.5 8.5-4.5M3.5 16.5l8.5 4.5 8.5-4.5"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.300-4.300"/>',
+    user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    star: '<path d="M12 4l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
+    gift: '<rect x="4" y="10" width="16" height="10.5" rx="2"/><path d="M3.5 10h17M12 10v10.5M12 10c-4.5 0-5.5-5-2.5-5 2 0 2.5 5 2.5 5zM12 10c4.5 0 5.5-5 2.5-5-2 0-2.5 5-2.5 5z"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.7a2.4 2.4 0 114 1.8c-.9.7-1.7 1.1-1.7 2.2M12 16.5v.1"/>',
     gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   };
   const ico = (n, cls) => '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>';
@@ -1543,33 +1553,89 @@
     draw();
   }
 
-  // ---------- Настройки ----------
+  async function installApp(ios) {
+    const prompt = deferredInstall;
+    deferredInstall = null;
+    if (prompt) {
+      try { await prompt.prompt(); return; }
+      catch (error) { console.warn('Браузер не открыл окно установки'); }
+    }
+    toast(ios ? 'Safari → Поделиться → На экран «Домой»' : 'Меню браузера → Установить приложение');
+  }
+
+  // ---------- профиль: сверху путь к цели, ниже короткие строки, каждая открывает свою шторку ----------
   function viewSet() {
-    const p = P();
-    const dot = { ok: '#16a34a', pending: '#d97706', error: '#dc2626' }[syncState] || '#16a34a';
-    let h = head('Настройки', esc(user ? user.email : '')) + '<div class="sl">Аккаунт</div><div class="list"><div class="rowi"><span class="grow">Синхронизация</span><span class="mut" id="sst"><i class="sd" style="background:' + dot + '"></i>' + ({ ok: 'всё сохранено', pending: 'сохраняю…', error: 'нет связи' }[syncState]) + '</span></div><button class="rowi" id="regen"><span class="grow">Пересоздать план на сегодня</span></button><button class="rowi" id="exp"><span class="grow">Скачать копию данных</span></button><button class="rowi" id="out"><span class="grow" style="color:#dc2626">Выйти</span></button></div>';
-    if (window.Gift) h += '<div id="giftrows"></div>';
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    if (!standalone) h += '<div class="list" style="margin-top:10px"><button class="rowi" id="inst"><span class="grow">Установить как приложение<div class="mut" style="margin-top:2px">' + (ios ? 'Safari → Поделиться → На экран «Домой»' : 'Иконка на главном экране, работает офлайн') + '</div></span></button></div>';
-    h += '<div class="sl">Учёба</div><div class="list"><div class="rowc"><b>Уровень карточек</b><div class="mut" style="margin:2px 0 12px">Сейчас: ' + userCef(p) + ' — слова на ступень выше</div>' + seg('cefm', [['auto', 'Авто'], ['B1', 'B1'], ['B2', 'B2'], ['C1', 'C1'], ['C2', 'C2']], p.cefMode || 'auto') + '</div>';
-    h += '<button class="rowi" id="retest"><span class="grow">Пройти входной тест заново<div class="mut" style="margin-top:2px">' + (p.placement ? 'Сейчас: ' + esc(p.placement.cefr) + ' · ' + esc(p.placement.date) : 'Определит уровень и подберёт задания') + '</div></span>' + ico('chev', 'chev') + '</button>';
-    h += '<button class="rowi" data-gl="1"><span class="grow">Что значат слова и буквы<div class="mut" style="margin-top:2px">Band, задания 1 и 2, пробный экзамен, сочетания слов…</div></span>' + ico('chev', 'chev') + '</button></div>';
-    h += '<div class="sl">Профиль</div><div id="readingTypes"></div>' + profileForm(p, 'Сохранить');
+    const p = P(), C = ProfileCore, goal = p.target.overall, now = C.overall(p.skills), name = (p.name || '').trim() || 'Мой профиль', mail = user ? user.email || '' : '';
+    const left = p.test_date ? E.daysBetween(today(), p.test_date) : null;
+    const row = (id, ic, title, val, tag) => '<' + (tag || 'button') + ' class="rowi prow" ' + (tag ? '' : 'type="button" ') + 'id="' + id + '">' + ico(ic) + '<span class="grow">' + title + '</span><span class="pval">' + (val || '') + '</span>' + ico('chev', 'chev') + '</' + (tag || 'button') + '>';
+    const steps = Math.max(0, Math.round((goal - now) * 2));
+    let h = '<header class="pf-top"><span class="pf-av" aria-hidden="true">' + (C.initial(p.name, mail) ? esc(C.initial(p.name, mail)) : ico('user')) + '</span><div class="grow"><h1>' + esc(name) + '</h1>' + (mail ? '<p>' + esc(mail) + '</p>' : '') + '</div><button class="link" type="button" id="pName">Изменить</button></header>';
+    h += '<button type="button" class="pf-way" id="pGoal" aria-label="' + (now ? 'Сейчас примерно ' + now.toFixed(1) + ', цель ' : 'Цель ') + goal.toFixed(1) + '. Изменить цель"><span class="pf-ends">' + (now ? '<span><small>Сейчас примерно</small><b>' + now.toFixed(1) + '</b></span>' : '') + '<span class="to"><small>Цель</small><b>' + goal.toFixed(1) + '</b></span></span>' +
+      '<span class="pf-dots" aria-hidden="true">' + Array.from({ length: Math.min(16, steps) + 1 }, (_, k) => '<i class="' + (k === 0 ? 'me' : k === Math.min(16, steps) ? 'go' : '') + '"></i>').join('') + '</span><span class="pf-cap">' + (now ? C.path(now, goal) : 'Пройди тест уровня, и здесь появится твой путь') + '</span></button>';
+    h += '<div class="list">' + row('pDate', 'plan', 'Экзамен', left === null ? 'Выбрать дату' : C.exam(left)) + row('pTime', 'clock', 'Время на учёбу', C.hours(p.hours)) + row('pSkills', 'chart', 'Уровень по частям', '') + row('pCards', 'cards', 'Карточки', p.newPerDay + ' новых в день') + '</div>';
+    h += '<div class="list" id="pPlan"></div>';
+    h += '<div class="list">' + (window.Paid?.tgOpen ? row('tgnotify', 'bell', 'Напоминания в Telegram', '') : '') + row('pHelp', 'help', 'Помощь', '') + row('pData', 'gear', 'Приложение и данные', syncState === 'error' ? '<span class="pf-bad">Нет связи</span>' : '') + '</div>';
+    h += '<button type="button" class="pf-out" id="out">Выйти</button>';
     paint(h);
-    if (typeof ReadingReview !== 'undefined') { try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ } }
-    window.Gift?.settings($('#giftrows'));
-    $('#retest').onclick = () => viewPlacement((r) => { p.placement = r; p.skills = E.placementSkills(r.band); p.days = {}; syncDeck(p); sess = null; save(); toast('Уровень: ' + r.cefr); location.hash = '#set'; route(); });
-    bindSeg('cefm', (v) => { p.cefMode = v; syncDeck(p); sess = null; save(); toast('Уровень карточек: ' + userCef(p)); viewSet(); });
-    const ib = $('#inst'); if (ib) ib.onclick = async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else toast(ios ? 'Safari → Поделиться → На экран «Домой»' : 'Меню браузера → Установить приложение'); };
-    bindSeg('f_module');
-    $('#pf').onsubmit = (e) => {
-      e.preventDefault(); const f = readProfileForm();
-      Object.assign(p, { name: f.name || p.name, module: f.module, target: { overall: f.overall, min: f.min }, hours: f.hours, newPerDay: f.newPerDay, start: f.start, test_date: f.test_date, skills: { L: f.L, R: f.R, W: f.W, S: f.S } });
-      p.days = {}; sess = null; save(); toast('Профиль сохранён');
+
+    const change = (patch, msg) => {
+      Object.assign(p, patch);
+      Object.keys(p.days).forEach((d) => { if (d >= today()) delete p.days[d]; });
+      sess = null; save(); closeSheet(); viewSet(); toast(msg || 'Сохранено');
     };
-    $('#regen').onclick = () => { delete p.days[today()]; save(); toast('План обновлён'); };
-    $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pack())], { type: 'application/json' })); a.download = 'ielts-teacher-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+    const sheet = (title, body, btn, on) => openSheet('<h2>' + title + '</h2>' + body + (btn ? '<button class="btn p" type="button" id="pOk" style="margin-top:20px">' + btn + '</button>' : ''), on);
+    const step = (key, title, val) => '<div class="pf-step" data-k="' + key + '"><span class="grow">' + title + '</span><button type="button" data-d="-1" aria-label="' + title + ': меньше">−</button><output>' + val + '</output><button type="button" data-d="1" aria-label="' + title + ': больше">+</button></div>';
+    const bindSteps = (root, v, by, lo, hi, fmt) => root.querySelectorAll('.pf-step').forEach((r) => {
+      const k = r.dataset.k, out = r.querySelector('output'), b = r.querySelectorAll('button');
+      const show = () => { out.textContent = fmt(v[k]); b[0].disabled = v[k] <= lo; b[1].disabled = v[k] >= hi; };
+      b.forEach((x) => { x.onclick = () => { v[k] = Math.max(lo, Math.min(hi, v[k] + by * Number(x.dataset.d))); show(); }; }); show();
+    });
+
+    $('#pName').onclick = () => sheet('Имя', '<input id="pn" value="' + esc(p.name || '') + '" maxlength="40" autocomplete="given-name" aria-label="Имя">', 'Сохранить', () => {
+      $('#pOk').onclick = () => { p.name = $('#pn').value.trim() || p.name; save(); closeSheet(); viewSet(); };
+    });
+    $('#pGoal').onclick = () => sheet('Твоя цель', '<div id="pDial"></div><details class="pf-more"><summary>Минимум по каждой части</summary>' + step('min', 'Не ниже', '') + '</details>', 'Сохранить', (root) => {
+      const v = { min: p.target.min }, dial = BandDial.mount($('#pDial'), { value: Math.max(4, goal), min: 4, max: 9 }); bindSteps(root, v, 0.5, 4, 9, (x) => x.toFixed(1));
+      $('#pOk').onclick = () => { const g = dial.value(); change({ target: { overall: g, min: Math.min(g, v.min) } }, 'Цель ' + g.toFixed(1)); };
+    });
+    $('#pDate').onclick = () => sheet('Экзамен', '<label for="pd">Дата</label><input id="pd" type="date" min="' + today() + '" value="' + (p.test_date || '') + '"><label>Модуль</label>' + seg('pm', [['academic', 'Academic'], ['general', 'General']], p.module) + '<p class="mut" style="margin:12px 0 0">Academic нужен для учёбы, General чаще просят для работы и переезда.</p>', 'Сохранить', () => {
+      bindSeg('pm'); $('#pOk').onclick = () => change({ test_date: $('#pd').value, module: segVal('pm') });
+    });
+    $('#pTime').onclick = () => sheet('Время на учёбу', '<output class="pf-big" id="ph"></output><input type="range" id="phr" min="3" max="40" step="0.5" value="' + p.hours + '" aria-label="Часов в неделю"><p class="mut" style="margin:10px 0 0">План на день пересчитается. В выходные занятия длиннее.</p><label for="ps" style="margin-top:18px">План идёт с</label><input id="ps" type="date" value="' + p.start + '">', 'Сохранить', () => {
+      const r = $('#phr'), show = () => { $('#ph').textContent = C.hours(+r.value); }; r.oninput = show; show();
+      $('#pOk').onclick = () => change({ hours: +r.value, start: $('#ps').value || p.start });
+    });
+    $('#pSkills').onclick = () => sheet('Уровень по частям', '<p class="mut" style="margin:0 0 8px">Не знаешь точно, оставь как есть: уточнится после тестов.</p>' + [['L', 'Аудирование'], ['R', 'Чтение'], ['W', 'Письмо'], ['S', 'Говорение']].map(([k, t]) => step(k, t, '')).join('') + '<button class="btn" type="button" id="retest" style="margin-top:14px">Пройти тест уровня</button><div id="readingTypes" style="margin-top:14px"></div>', 'Сохранить', (root) => {
+      const v = Object.assign({}, p.skills); bindSteps(root, v, 0.5, 1, 9, (x) => Number(x).toFixed(1));
+      try { ReadingReview.progress($('#readingTypes'), p, READ, E.checkAnswer, save).catch(() => {}); } catch (e) { /* ignore */ }
+      $('#retest').onclick = () => { closeSheet(true); viewPlacement((r) => { p.placement = r; p.skills = E.placementSkills(r.band); p.days = {}; syncDeck(p); sess = null; save(); }); };
+      $('#pOk').onclick = () => change({ skills: v });
+    });
+    $('#pCards').onclick = () => sheet('Карточки', step('n', 'Новых слов в день', '') + '<label style="margin-top:14px">Уровень слов</label>' + seg('cefm', [['auto', 'Авто'], ['B1', 'B1'], ['B2', 'B2'], ['C1', 'C1'], ['C2', 'C2']], p.cefMode || 'auto') + '<p class="mut" style="margin:12px 0 0">Авто подбирает слова на ступень выше твоего уровня. Сейчас ' + userCef(p) + '.</p>', 'Сохранить', (root) => {
+      const v = { n: p.newPerDay }; bindSteps(root, v, 1, 0, 40, String); bindSeg('cefm');
+      $('#pOk').onclick = () => { p.cefMode = segVal('cefm'); p.newPerDay = v.n; syncDeck(p); change({}); };
+    });
+    const plan = $('#pPlan');
+    const showPlan = () => {
+      if (!plan.isConnected) return;
+      const st = window.Paid?.enabled ? Paid.planStatus() : null; plan.hidden = !st;
+      if (!st) return;
+      plan.innerHTML = row('pPrem', 'star', 'Premium', st.trial ? '<span class="pf-acc">7 дней бесплатно</span>' : st.label) + (window.Gift ? row('pGift', 'gift', 'Подарки', '') : '');
+      $('#pPrem').onclick = () => (st.trial ? Paid.openTrial('profile') : Paid.openPremium(''));
+      if ($('#pGift')) $('#pGift').onclick = () => sheet('Подарки', '<div id="giftrows"></div>', '', () => window.Gift.settings($('#giftrows')));
+    };
+    showPlan(); if (window.Paid?.enabled) Paid.fresh().then(showPlan);
+    const tgn = $('#tgnotify'); if (tgn) tgn.onclick = () => Paid.tgOpen({ direct: true });
+    $('#pHelp').onclick = () => sheet('Помощь', '<div class="list"><button class="rowi" type="button" data-gl="1"><span class="grow">Что значат слова и буквы</span>' + ico('chev', 'chev') + '</button><a class="rowi" href="mailto:contact@odkii-builds.ru"><span class="grow">Написать нам</span><span class="pval">contact@odkii-builds.ru</span></a><a class="rowi" href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener"><span class="grow">Политика конфиденциальности</span>' + ico('chev', 'chev') + '</a></div>');
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    $('#pData').onclick = () => {
+      const dot = { ok: '#16a34a', pending: '#d97706', error: '#dc2626' }[syncState] || '#16a34a';
+      sheet('Приложение и данные', '<div class="list"><div class="rowi"><span class="grow">Сохранение</span><span class="pval" id="sst"><i class="sd" style="background:' + dot + '"></i>' + ({ ok: 'всё сохранено', pending: 'сохраняю…', error: 'нет связи' }[syncState]) + '</span></div>' + (standalone ? '' : '<button class="rowi" type="button" id="inst"><span class="grow">Добавить на экран телефона</span>' + ico('chev', 'chev') + '</button>') + '<button class="rowi" type="button" id="regen"><span class="grow">Собрать план на сегодня заново</span></button><button class="rowi" type="button" id="exp"><span class="grow">Скачать копию данных</span></button><a class="rowi" href="mailto:contact@odkii-builds.ru?subject=' + encodeURIComponent('Удалить аккаунт ' + mail) + '"><span class="grow">Удалить аккаунт</span><span class="pval">письмом</span></a></div>', '', () => {
+        const ib = $('#inst'); if (ib) ib.onclick = () => installApp(ios);
+        $('#regen').onclick = () => { delete p.days[today()]; save(); closeSheet(); toast('План обновлён'); };
+        $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pack())], { type: 'application/json' })); a.download = 'ielts-teacher-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+      });
+    };
     $('#out').onclick = () => confirmSheet('Выйти из аккаунта?', 'Выйти', async () => { await push(); try { ['R', 'L', 'W'].forEach((k) => localStorage.removeItem('ielts_cat_' + k)); } catch (e) { /* ignore */ } await Cloud.signOut(); });
   }
 
@@ -1682,14 +1748,14 @@
 
   // ---------- маршрутизация ----------
   const TABS = [['today', 'Сегодня'], ['listening', 'Аудирование'], ['writing', 'Письмо'], ['cards', 'Карточки']];
-  const MORE = [['reading', 'Чтение', '📖', 'Тексты и вопросы формата IELTS'], ['progress', 'Прогресс', '📈', 'Пробные экзамены и выполнение плана'], ['plan', 'План', '📅', 'Занятия по дням'], ['errors', 'Ошибки', '📝', 'Журнал ошибок и повторение'], ['res', 'Ресурсы', '📚', 'Материалы для подготовки'], ['set', 'Настройки', '⚙️', 'Профиль, цель и аккаунт']];
+  const MORE = [['reading', 'Чтение', 'book', 'Тексты и вопросы как на экзамене'], ['progress', 'Прогресс', 'chart', ''], ['plan', 'План', 'plan', ''], ['errors', 'Ошибки', 'errors', ''], ['res', 'Ресурсы', 'stack', 'Материалы для подготовки'], ['set', 'Профиль', 'user', '']];
   const MORE_ALIAS = { write: 'writing', read: 'reading', listen: 'listening', dictation: 'listening' };
   function renderTabs(tab0) {
     let tab = tab0;
     const t = $('#tabs'); t.hidden = false;
     tab = MORE_ALIAS[tab] || (tab === 'fix' ? 'errors' : tab === 'vw' ? 'cards' : tab === 't2' ? 'writing' : tab); const inMore = MORE.some((m) => m[0] === tab);
     t.innerHTML = TABS.map(([k, n]) => '<a href="#' + k + '" class="' + (k === tab ? 'on' : '') + '">' + ico(k) + n + (k === 'cards' && !newSeen('drill') ? '<i class="ndot"></i>' : '') + '</a>').join('') + '<button id="tmore" class="' + (inMore ? 'on' : '') + '">' + ico('more') + (inMore ? MORE.find((m) => m[0] === tab)[1] : 'Ещё') + '</button>';
-    $('#tmore').onclick = () => openSheet('<div class="stack" style="padding-top:4px">' + MORE.map(([k, n, ic, d]) => '<a class="card mode' + (k === 'reading' ? ' mode-hl' : '') + '" href="#' + k + '"><span class="mic">' + ic + '</span><span class="grow"><b>' + n + '</b><span class="mut">' + d + '</span></span></a>').join('') + '</div>', (el) => { el.querySelectorAll('a').forEach((a) => { a.onclick = () => closeSheet(); }); if (window.OdkiiBadge) OdkiiBadge.mount(el); });
+    $('#tmore').onclick = () => openSheet('<nav class="mlist" aria-label="Разделы">' + MORE.map(([k, n, ic, d]) => '<a class="mrow' + (k === 'reading' ? ' hl' : '') + '" href="#' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '><span class="mic">' + (IC[ic] ? ico(ic) : ic) + '</span><span class="grow"><b>' + n + '</b>' + (d ? '<span class="mut">' + d + '</span>' : '') + '</span><i class="chev" aria-hidden="true"></i></a>').join('') + '</nav>', (el) => { el.querySelectorAll('a').forEach((a) => { a.onclick = () => closeSheet(); }); if (window.OdkiiBadge) OdkiiBadge.mount(el); });
   }
   function route(animate) {
     if (!user) { window.Usage?.screen('auth'); viewAuth(); window.Gift?.guest(); return; }
