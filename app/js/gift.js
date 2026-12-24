@@ -260,22 +260,49 @@ window.Gift = (function () {
   }
   // Без аккаунта: код запоминаем (переживает вход, регистрацию с кодом из письма и другую вкладку), экран подарка вернётся после входа
   function toAuth(g, code) {
-    Cloud.giftWant(code); A().H.closeSheet();
+    Cloud.giftWant(code);
+    hello('Подарок ждёт: ' + term(g.months) + ' Premium. Создай аккаунт или войди, и его можно будет включить.');
+  }
+  function hello(text) {
+    A().H.closeSheet();
     const f = $('af'), tog = $('atog'); if (!f) return;
-    if (!$('gfhello')) { const n = document.createElement('div'); n.id = 'gfhello'; n.className = 'gf-hello'; n.textContent = 'Подарок ждёт: ' + term(g.months) + ' Premium. Создай аккаунт или войди, и его можно будет включить.'; f.before(n); }
+    if (!$('gfhello')) { const n = document.createElement('div'); n.id = 'gfhello'; n.className = 'gf-hello'; f.before(n); }
+    $('gfhello').textContent = text;
     if (tog && /Создать/.test(tog.textContent)) tog.click();
   }
   let shown = false;
-  function guest() { const c = Cloud.giftCode(); if (!c || shown || !Paid.enabled) return; shown = true; setTimeout(() => open(c), 250); }
+  function guest() {
+    if (shown || !Paid.enabled) return;
+    const c = Cloud.giftCode(), shop = !c && GIFT_ON && Cloud.destination && Cloud.destination() === 'gifts';
+    if (!c && !shop) return;
+    shown = true; setTimeout(() => (c ? open(c) : look()), 250);
+  }
+  // Ссылка на покупку без аккаунта: показываем сертификат и цены, вход просим только по кнопке.
+  // Сервер отдаёт цены после входа, поэтому здесь новогодние цены до конца скидки, дальше обычные. Списываем всегда по цене сервера.
+  const NY_END = Date.parse('2027-01-07T20:59:00Z'), LIST = [['gift1', 1, 349, 499], ['gift3', 3, 699, 999], ['gift6', 6, 1389, 1989]];
+  const listed = (now) => LIST.map(([sku, months, ny, base]) => ({ sku, months, price: now < NY_END ? ny : base, base }));
+  function look() {
+    const { H } = A(), G = listed(Date.now()); let sel = G[1];
+    const terms = () => G.map((g) => '<button type="button" data-k="' + g.sku + '" class="' + (g === sel ? 'on' : '') + '" aria-pressed="' + (g === sel) + '"><span>' + term(g.months) + '</span><b>' + g.price + ' ₽</b>' + (g.price < g.base ? '<s>' + g.base + ' ₽</s>' : '') + '</button>').join('');
+    H.openSheet('<h2>Подарить Premium</h2>' + hero() + '<div class="gf-terms" id="gft">' + terms() + '</div>' +
+      '<p class="gf-note">Внутри все тесты Listening и Reading, задания Writing и до 3 разборов эссе в день. Друг включит подарок, когда захочет, в течение 2 месяцев.</p>' +
+      '<div class="stack"><button class="btn pd-shine" id="gfgo"><b>Подарить</b></button></div>' +
+      '<p class="gf-note" style="margin-top:12px">Дальше попросим войти или создать аккаунт: сертификат придёт туда.</p>', () => {
+      const show = () => softPaint({ months: sel.months, format: 'post', ...N0 });
+      show();
+      $('gft').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; sel = G.find((g) => g.sku === b.dataset.k); $('gft').innerHTML = terms(); show(); };
+      $('gfgo').onclick = () => { store('ielts_gift_sku', sel.sku); hello('Подарок выбран: ' + term(sel.months) + ' Premium. Войди или создай аккаунт, и можно будет его оплатить.'); };
+    });
+  }
 
   // Новый человек: подарок поверх анкеты, один раз за загрузку
   let greeted = false;
   function welcome() { const c = Cloud.giftCode(); if (!c || greeted || !Paid.enabled) return; greeted = true; setTimeout(() => open(c), 400); }
 
   return {
-    on, buy, mine, open, enter, cert, afterPay, norm, clean, textOf, welcome, guest, prices, _draw: draw,
+    on, buy, mine, open, enter, cert, afterPay, norm, clean, textOf, welcome, guest, prices, _listed: listed, _draw: draw,
     // #gift — подарок из ссылки, #gifts — покупка
-    route(tab) { if (tab === 'gifts') return buy(); const c = Cloud.giftCode(); return c ? open(c) : enter(); },
+    route(tab) { if (tab === 'gifts') { const k = store('ielts_gift_sku'); store('ielts_gift_sku', null); return buy(k); } const c = Cloud.giftCode(); return c ? open(c) : enter(); },
     // Строки в «Настройках»: купить (пока продаётся) и ввести код (всегда)
     settingsHtml() {
       const row = (id, t, d) => '<button class="rowi" id="' + id + '"><span class="grow">' + t + '<div class="mut" style="margin-top:2px">' + d + '</div></span><svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>';

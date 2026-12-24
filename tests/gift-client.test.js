@@ -33,3 +33,8 @@ test('имена: не длиннее 20 знаков, без переносов
   const t = gift(false).textOf({ months: 3, code: CODE }, { to: 'Маша' });
   assert.equal(t, 'Маша, дарю тебе 3 месяца Premium в IELTS Teacher 🎁\nОткрой ссылку, войди или зарегистрируйся, и Premium включится:\nhttps://ielts.odkii-builds.ru/?gift=' + CODE + '\nЕсли ссылка не откроется, код: ' + CODE + ' (Настройки → Ввести код подарка)');
 });
+test('ссылка на покупку без входа: назначение видно и не тратится, цены до и после скидки', () => {
+  const c = cloud(new Map(), new Map(), '?go=gifts&src=st_2412'); assert.equal(c.destination(), 'gifts'); assert.equal(c.destination(), 'gifts'); assert.equal(c.takeDestination(), 'gifts'); assert.equal(c.destination(), '');
+  const G = gift(false, {}), at = (d) => [...G._listed(Date.parse(d)).map((x) => x.price)];
+  assert.deepEqual(at('2027-01-07T20:58:00Z'), [349, 699, 1389]); assert.deepEqual(at('2027-01-07T21:00:00Z'), [499, 999, 1989]);
+});
