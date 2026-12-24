@@ -30,7 +30,7 @@ window.Cloud = (function () {
   const FP = ['signup_code', 'yandex_login', 'trial_start', 'review'];
   const print = () => { try { return [screen.width, screen.height, window.devicePixelRatio, navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.hardwareConcurrency].join('|'); } catch (e) { return ''; } };
   async function call(a, body) {
-<<<<<<< Updated upstream
+    if (FP.includes(a)) body = Object.assign({ fp: print() }, body);
     let r, j;
     // Облако отказало до запуска функции (много людей сразу): запрос не выполнялся, его можно спокойно повторить
     for (let i = 0; ; i++) {
@@ -41,13 +41,6 @@ window.Cloud = (function () {
       await new Promise((ok) => setTimeout(ok, 300 * 2 ** i * (0.5 + Math.random())));
     }
     if (r.status === 429 && !j.error) throw new Error('Сейчас очень много людей. Попробуй через минуту');
-=======
-    if (FP.includes(a)) body = Object.assign({ fp: print() }, body);
-    let r;
-    try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(Object.assign({ a }, body)) }); }
-    catch (e) { throw new Error('Нет связи'); }
-    let j = {}; try { j = await r.json(); } catch (e) { /* ignore */ }
->>>>>>> Stashed changes
     if (r.status === 401 && body && body.token) { out(); }
     if (!r.ok || !j.ok) throw new Error(j.error || 'Ошибка ' + r.status);
     if (j.ent && j.ent.nostats === true) setEventFlag('1');
