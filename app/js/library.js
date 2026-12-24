@@ -101,6 +101,7 @@ window.Library = (function () {
     '.lb-rb{flex:1;min-width:0}.lb-rb b{display:block;font-size:15px;line-height:1.25}.lb-rb span{display:block;font-size:12.5px;color:var(--mut);margin-top:2px}.lb-rb em{display:inline-block;margin-top:5px;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(168,85,247,.16);color:#c084fc}' +
     '.lb-hard{position:absolute;left:10px;bottom:9px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:linear-gradient(135deg,#FF9F1C,#FF6B00);color:#fff;box-shadow:0 2px 8px rgba(255,107,0,.35)}' +
     '.lb-play{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#7c3aed,#ec4899);box-shadow:0 6px 16px rgba(168,85,247,.35)}.lb-play svg{width:18px;height:18px;margin-left:2px}.lb-row.locked .lb-play{background:var(--s2);color:var(--mut);box-shadow:none}.lb-row.locked .lb-play svg{width:15px;height:15px;margin:0;fill:none}.lb-row.locked .lb-wave{opacity:.45}' +
+    '.lb-old{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:16px;padding:14px 16px;margin:16px 0 0;color:var(--fg);background:var(--s);box-shadow:0 0 0 1px var(--line)}.lb-old .g{flex:1;min-width:0}.lb-old b{display:block;font-size:16px}.lb-old .g span{display:block;font-size:13px;color:var(--mut);margin-top:2px}.lb-old .go{font-size:22px;color:var(--mut)}.lb-old-i{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}.lb-old-i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
     '.lb-paper{height:96px}.lb-kd{position:absolute;right:10px;bottom:8px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.24);color:#fff}.lb-w .lb-art svg{transform:rotate(-8deg)}' +
     '.lb-ban-L{background:linear-gradient(120deg,#5b21b6 0%,#9333ea 55%,#ff5fa2 130%)!important;box-shadow:0 8px 24px rgba(147,51,234,.3)!important}.lb-ban-W{background:linear-gradient(120deg,#0f766e 0%,#0891b2 55%,#3d7bff 130%)!important;box-shadow:0 8px 24px rgba(13,148,136,.3)!important}' +
     '.lb-sec-L h1,.lb-sec-L h2{background:linear-gradient(90deg,#c084fc,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}.lb-sec-W h1,.lb-sec-W h2{background:linear-gradient(90deg,#2dd4bf,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}.lb-sec-R h1,.lb-sec-R h2{background:linear-gradient(90deg,#60a5fa,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}' +
@@ -184,7 +185,32 @@ window.Library = (function () {
     const pct = d.items.length ? Math.round(done / d.items.length * 100) : 0;
     return '<div class="lb-prog"><div class="r"><span>Пройдено <b>' + done + ' из ' + d.items.length + '</b></span>' + (d.premium ? '<span class="lb-chip">Premium</span>' : d.balance > 0 ? '<span class="lb-chip">Можно открыть: ' + d.balance + '</span>' : '') + '</div><div class="pd-meter"><i style="width:' + Math.max(pct, done ? 4 : 0) + '%"></i></div></div>';
   }
+  const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>';
+  const oldCard = (list) => '<button class="lb-old" id="lbold"><span class="lb-old-i">' + FLAG + '</span><span class="g"><b>Прежние тексты</b><span>' + (list.some((x) => x.access === 'owned') ? 'Пройденные и купленные' : 'Твои результаты') + ' · ' + list.length + '</span></span><span class="go">›</span></button>';
+  // Прежние тексты: только свои, с результатами
+  async function viewOld() {
+    if (!C) C = window.Ctx; if (!css.isConnected) document.head.appendChild(css);
+    SEC = 'R'; EMBED = null;
+    C.paint(C.head('Прежние тексты', 'Загружаем…', C.back('#reading')));
+    try {
+      const d = withLocal('R', real() ? await Cloud.catalog('R') : demoCatalog('R'));
+      if (location.hash !== '#oldreading') return;
+      const s = ReadingShelf.split(d.items, (C.P() || {}).reads);
+      if (!s.on || !s.old.length) { location.hash = '#reading'; return; }
+      LAST = Object.assign({}, d, { items: s.old.map((x, i) => Object.assign({}, x, { n: i + 1 })) });
+      C.paint(C.head('Прежние тексты', 'Решённые раньше. Новые тексты ближе к экзамену', C.back('#reading')) + '<div class="lb-grid">' + LAST.items.map(card).join('') + '</div>');
+      document.querySelector('.lb-grid').onclick = (e) => { const b = e.target.closest('.lb-card'); if (b) openItem(b.dataset.id); };
+    } catch (e) {
+      C.paint(C.head('Прежние тексты', '', C.back('#reading')) + '<p class="mut">Не удалось загрузить тексты: ' + esc(e.message || e) + '</p><button class="btn" id="lbretry">Повторить</button>');
+      document.getElementById('lbretry').onclick = viewOld;
+    }
+  }
   function paint(d, pop) {
+    let oldList = [];
+    if (SEC === 'R') {
+      const s = ReadingShelf.split(d.items, (C.P() || {}).reads);
+      if (s.on) { oldList = s.old; d = Object.assign({}, d, { items: s.items.map((x, i) => Object.assign({}, x, { n: i + 1 })), next_free: s.next }); }
+    }
     LAST = d;
     // Один высокий баннер в цвете раздела: человеческий заголовок + одна строка статуса (прогресс, остаток пакета, ближайший бесплатный)
     let done = 0, recent = false;
@@ -199,7 +225,8 @@ window.Library = (function () {
     const st = d.premium ? 'Premium: открыто всё' : d.balance > 0 ? 'Можно открыть ещё ' + d.balance : d.next_free ? 'Новый бесплатный через ' + short(d.next_free.at) : done ? 'Пройдено ' + done + ' из ' + d.items.length : HOOK_SUB[SEC];
     let h = '<div class="lb-sec lb-sec-' + SEC + '">' + C.head(NAME[SEC], SUB[SEC]) + '</div>' +
       '<button class="pd-mini pd-tall lb-ban-' + SEC + '" id="lbshop"' + (d.premium ? ' data-p="1"' : '') + '><span class="st">' + HOOK_ICO[SEC] + '</span><span class="g"><b>' + esc(htext) + '</b><span class="s">' + esc(st) + '</span></span>' + (d.premium ? '' : '<span class="go">›</span>') + '</button>' +
-      '<div class="lb-grid' + (SEC === 'L' ? ' lb-list' : '') + '">' + d.items.map(card).join('') + '</div>';
+      '<div class="lb-grid' + (SEC === 'L' ? ' lb-list' : '') + '">' + d.items.map(card).join('') + '</div>' + (oldList.length ? oldCard(oldList) : '');
+    setTimeout(() => { const o = document.getElementById('lbold'); if (o) o.onclick = () => { location.hash = '#oldreading'; }; }, 0);
     C.paint(h);
     const g = document.querySelector('.lb-grid');
     if (pop) { const el = g.querySelector('[data-id="' + pop + '"]'); if (el) el.classList.add('lb-pop'); }
@@ -304,7 +331,7 @@ window.Library = (function () {
     if (SEC === 'R') {
       const R = C.READ; if (R.tests.some((t) => t.id === x.id)) { location.hash = '#read/' + x.id; return; }
       if (!real()) { C.toast('В демо открываются только встроенные тексты'); return; }
-      try { const r = await Cloud.item(x.id); R.tests.push(Object.assign({ id: x.id, title: x.title, topic: (r.item.meta && r.item.meta.topic) || '', minutes: (r.item.meta && r.item.meta.minutes) || 20, kind: r.item.meta && r.item.meta.kind }, r.body)); location.hash = '#read/' + x.id; }
+      try { const r = await Cloud.item(x.id); R.tests.push(Object.assign({ id: x.id, title: x.title, topic: (r.item.meta && r.item.meta.topic) || '', minutes: (r.item.meta && r.item.meta.minutes) || 20, kind: r.item.meta && r.item.meta.kind, meta: r.item.meta || {} }, r.body)); location.hash = '#read/' + x.id; }
       catch (e) { C.toast(String(e.message || e)); }
       return;
     }
@@ -338,7 +365,8 @@ window.Library = (function () {
     if (!C) C = window.Ctx;
     let d = null;
     if (real()) { const c = JSON.parse(localStorage.getItem('ielts_cat_' + sec) || 'null'); d = c && c.d; } else d = demoCatalog(sec);
-    return d && Array.isArray(d.items) ? d.items : null;
+    if (!d || !Array.isArray(d.items)) return null;
+    return sec === 'R' ? ReadingShelf.split(d.items, []).items : d.items;
   }
   function isDone(sec, id) {
     const P = C.P();
@@ -363,13 +391,14 @@ window.Library = (function () {
     } catch (e) { return false; }
   }
   return {
+    viewOld,
     async readingItems(){
       if (!C) C=window.Ctx;
       const local=C.READ.tests.filter(t=>/^r[1-5]$/.test(t.id)).map(t=>({...t,access:'free'}));
       if (!real()) return local;
       const catalog=await Cloud.catalog('R');
       const ids=new Set(local.map(t=>t.id));
-      return local.concat(catalog.items.filter(t=>!ids.has(t.id)));
+      return ReadingShelf.split(local.concat(catalog.items.filter(t=>!ids.has(t.id))),[]).items;
     },
     practice(x){
       if(!['free','week','prem','owned'].includes(x.access))return;
