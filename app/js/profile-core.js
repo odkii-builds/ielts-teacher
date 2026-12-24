@@ -7,6 +7,9 @@
     // Средний балл по правилу IELTS: до ближайшей половины, .25 и .75 вверх
     overall(s) { const v = ['L', 'R', 'W', 'S'].map((k) => Number(s && s[k])); if (v.some((x) => !(x > 0))) return 0; return Math.floor((v[0] + v[1] + v[2] + v[3]) / 4 * 2 + 0.5) / 2; },
     exam(d) { return d === null || d === undefined ? 'Не выбрана' : d < 0 ? 'Прошёл' : d === 0 ? 'Сегодня' : 'Через ' + d + ' ' + plural(d, 'день', 'дня', 'дней'); },
+    // Минуты в день: у старых профилей считаем из часов в неделю, как это делает план в будни
+    daily: (p) => Math.min(120, Math.max(15, p.daily || Math.round((p.hours || 0) * 60 * 0.12 / 5) * 5)),
+    week: (m) => Math.round(m * 7 / 30) / 2,
     hours: (h) => ru(h) + ' ч в неделю',
     initial(name, mail) { const m = /\p{L}/u.exec(String(name || '')) || /\p{L}/u.exec(String(mail || '')); return m ? m[0].toUpperCase() : ''; },
     path(now, goal) {

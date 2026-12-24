@@ -50,6 +50,8 @@
   const ico = (n, cls) => '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>';
 
   // ---------- хранение и синхронизация ----------
+  // Гость прошёл знакомство без аккаунта: данные только в этом браузере
+  const isGuest = () => !!user && user.id === 'guest';
   let ver = 0, pushTimer = null, lastErr = 0, syncState = 'ok';
   const lkey = () => 'ielts_v2_' + (user ? user.id : 'anon');
   function writeLocal(dirty) { try { localStorage.setItem(lkey(), JSON.stringify({ db: pack(), dirty: !!dirty })); } catch (e) { /* ignore */ } }
@@ -88,7 +90,7 @@
   }
   async function push() {
     clearTimeout(pushTimer);
-    if (!user || !window.Cloud) return;
+    if (!user || isGuest() || !window.Cloud) return;
     const v = ver;
     try {
       await Cloud.push(user.id, pack());
@@ -172,6 +174,7 @@
     const pb = document.querySelector('#proof-back'); if (pb) pb.remove();
     document.body.classList.remove('drilling');
     const v = $('#view'); v.innerHTML = html; v.classList.remove('enter', 'first');
+    window.Onboarding?.tint(!!v.querySelector('.auth') || document.body.classList.contains('ob-on'));
     const bootEl = document.getElementById('boot'); if (bootEl && !bootEl.classList.contains('out')) { bootEl.classList.add('out'); setTimeout(() => bootEl.remove(), 600); animate = true; v.classList.add('first'); }
     if (animate !== false) { void v.offsetWidth; v.classList.add('enter'); }
     const ai = v.querySelector('[data-ai]'); if (ai) ai.onclick = () => importSheet(P(), 't2', '');
@@ -609,7 +612,11 @@
       // Правильно написал по памяти на верхнем уровне — слово выучено, дальше повтор через 3 дня
       if (wasWrite && q >= 2 && (c.lv || 0) >= 5) { E.master(c, t0); toast('Выучено! Повторю через 3 дня'); }
     }
-    sess.counter += 1; sess.last = c.id; save(); cst.cur = null; refill(p); drawCards();
+    if (p.firstDay !== t0) { p.firstDay = t0; p.firstN = 0; }
+    p.firstN += 1; if (p.firstN === 5) window.Usage?.funnel('task');
+    sess.counter += 1; sess.last = c.id; save(); cst.cur = null; refill(p);
+    if (isGuest() && p.firstCard) { delete p.firstCard; save(); window.Usage?.funnel('first'); return showOnboarding({ step: 'save', later: true }); }
+    drawCards();
   }
   function drawLearn() {
     const p = P(); const body = $('#cbody'); const id = E.pickNext(p.cards, sess);
@@ -1573,14 +1580,14 @@
 
   // ---------- профиль: сверху путь к цели, ниже короткие строки, каждая открывает свою шторку ----------
   function viewSet() {
-    const p = P(), C = ProfileCore, goal = p.target.overall, now = C.overall(p.skills), name = (p.name || '').trim() || 'Мой профиль', mail = user ? user.email || '' : '';
+    const p = P(), C = ProfileCore, goal = p.target.overall, now = C.overall(p.skills), name = (p.name || '').trim() || 'Мой профиль', mail = user && !isGuest() ? user.email || '' : '';
     const left = p.test_date ? E.daysBetween(today(), p.test_date) : null;
     const row = (id, ic, title, val, tag) => '<' + (tag || 'button') + ' class="rowi prow" ' + (tag ? '' : 'type="button" ') + 'id="' + id + '">' + ico(ic) + '<span class="grow">' + title + '</span><span class="pval">' + (val || '') + '</span>' + ico('chev', 'chev') + '</' + (tag || 'button') + '>';
     const steps = Math.max(0, Math.round((goal - now) * 2));
     let h = '<header class="pf-top"><span class="pf-av" aria-hidden="true">' + (C.initial(p.name, mail) ? esc(C.initial(p.name, mail)) : ico('user')) + '</span><div class="grow"><h1>' + esc(name) + '</h1>' + (mail ? '<p>' + esc(mail) + '</p>' : '') + '</div><button class="link" type="button" id="pName">Изменить</button></header>';
     h += '<button type="button" class="pf-way" id="pGoal" aria-label="' + (now ? 'Сейчас примерно ' + now.toFixed(1) + ', цель ' : 'Цель ') + goal.toFixed(1) + '. Изменить цель"><span class="pf-ends">' + (now ? '<span><small>Сейчас примерно</small><b>' + now.toFixed(1) + '</b></span>' : '') + '<span class="to"><small>Цель</small><b>' + goal.toFixed(1) + '</b></span></span>' +
       '<span class="pf-dots" aria-hidden="true">' + Array.from({ length: Math.min(16, steps) + 1 }, (_, k) => '<i class="' + (k === 0 ? 'me' : k === Math.min(16, steps) ? 'go' : '') + '"></i>').join('') + '</span><span class="pf-cap">' + (now ? C.path(now, goal) : 'Пройди тест уровня, и здесь появится твой путь') + '</span></button>';
-    h += '<div class="list">' + row('pDate', 'plan', 'Экзамен', left === null ? 'Выбрать дату' : C.exam(left)) + row('pTime', 'clock', 'Время на учёбу', C.hours(p.hours)) + row('pSkills', 'chart', 'Уровень по частям', '') + row('pCards', 'cards', 'Карточки', p.newPerDay + ' новых в день') + '</div>';
+    h += '<div class="list">' + row('pDate', 'plan', 'Экзамен', left === null ? 'Выбрать дату' : C.exam(left)) + row('pTime', 'clock', 'Время на учёбу', p.daily ? p.daily + ' мин в день' : C.hours(p.hours)) + row('pSkills', 'chart', 'Уровень по частям', '') + row('pCards', 'cards', 'Карточки', p.newPerDay + ' новых в день') + '</div>';
     h += '<div class="list" id="pPlan"></div>';
     h += '<div class="list">' + (window.Paid?.tgOpen ? row('tgnotify', 'bell', 'Напоминания в Telegram', '') : '') + row('pHelp', 'help', 'Помощь', '') + row('pData', 'gear', 'Приложение и данные', syncState === 'error' ? '<span class="pf-bad">Нет связи</span>' : '') + '</div>';
     h += '<button type="button" class="pf-out" id="out">Выйти</button>';
@@ -1609,9 +1616,11 @@
     $('#pDate').onclick = () => sheet('Экзамен', '<label for="pd">Дата</label><input id="pd" type="date" min="' + today() + '" value="' + (p.test_date || '') + '"><label>Модуль</label>' + seg('pm', [['academic', 'Academic'], ['general', 'General']], p.module) + '<p class="mut" style="margin:12px 0 0">Academic нужен для учёбы, General чаще просят для работы и переезда.</p>', 'Сохранить', () => {
       bindSeg('pm'); $('#pOk').onclick = () => change({ test_date: $('#pd').value, module: segVal('pm') });
     });
-    $('#pTime').onclick = () => sheet('Время на учёбу', '<output class="pf-big" id="ph"></output><input type="range" id="phr" min="3" max="40" step="0.5" value="' + p.hours + '" aria-label="Часов в неделю"><p class="mut" style="margin:10px 0 0">План на день пересчитается. В выходные занятия длиннее.</p><label for="ps" style="margin-top:18px">План идёт с</label><input id="ps" type="date" value="' + p.start + '">', 'Сохранить', () => {
-      const r = $('#phr'), show = () => { $('#ph').textContent = C.hours(+r.value); }; r.oninput = show; show();
-      $('#pOk').onclick = () => change({ hours: +r.value, start: $('#ps').value || p.start });
+    $('#pTime').onclick = () => sheet('Время на учёбу', '<output class="pf-big" id="ph"></output><input type="range" id="phr" min="15" max="120" step="5" value="' + C.daily(p) + '" aria-label="Минут в день"><ul class="pf-day" id="pd1"></ul><label for="ps" style="margin-top:18px">План идёт с</label><input id="ps" type="date" value="' + p.start + '">', 'Сохранить', () => {
+      const r = $('#phr'), next = () => ({ daily: +r.value, hours: C.week(+r.value), start: $('#ps').value || p.start });
+      const show = () => { $('#ph').textContent = r.value + ' мин в день'; r.setAttribute('aria-valuetext', r.value + ' минут в день'); $('#pd1').innerHTML = E.dayTasks(Object.assign({}, p, next()), today(), CONTENT, RES, p.errors).tasks.map((t) => '<li><span>' + esc(t.title) + '</span><b>' + t.minutes + ' мин</b></li>').join(''); };
+      r.oninput = show; $('#ps').onchange = show; show();
+      $('#pOk').onclick = () => change(next());
     });
     $('#pSkills').onclick = () => sheet('Уровень по частям', '<p class="mut" style="margin:0 0 8px">Не знаешь точно, оставь как есть: уточнится после тестов.</p>' + [['L', 'Аудирование'], ['R', 'Чтение'], ['W', 'Письмо'], ['S', 'Говорение']].map(([k, t]) => step(k, t, '')).join('') + '<button class="btn" type="button" id="retest" style="margin-top:14px">Пройти тест уровня</button><div id="readingTypes" style="margin-top:14px"></div>', 'Сохранить', (root) => {
       const v = Object.assign({}, p.skills); bindSteps(root, v, 0.5, 1, 9, (x) => Number(x).toFixed(1));
@@ -1634,7 +1643,7 @@
     };
     showPlan(); if (window.Paid?.enabled) Paid.fresh().then(showPlan);
     const tgn = $('#tgnotify'); if (tgn) tgn.onclick = () => Paid.tgOpen({ direct: true });
-    $('#pHelp').onclick = () => sheet('Помощь', '<div class="list"><button class="rowi" type="button" data-gl="1"><span class="grow">Что значат слова и буквы</span>' + ico('chev', 'chev') + '</button><a class="rowi" href="mailto:contact@odkii-builds.ru"><span class="grow">Написать нам</span><span class="pval">contact@odkii-builds.ru</span></a><a class="rowi" href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener"><span class="grow">Политика конфиденциальности</span>' + ico('chev', 'chev') + '</a></div>');
+    $('#pHelp').onclick = () => sheet('Помощь', '<div class="list"><button class="rowi" type="button" data-gl="1"><span class="grow">Что значат слова и буквы</span>' + ico('chev', 'chev') + '</button><a class="rowi" href="mailto:contact@odkii-builds.ru"><span class="grow">Написать нам</span><span class="pval">contact@odkii-builds.ru</span></a><a class="rowi" href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener"><span class="grow">Политика конфиденциальности</span>' + ico('chev', 'chev') + '</a></div><p class="mut">IELTS Teacher не связан с IELTS, IDP, British Council, Cambridge и Oxford. Материалы написаны самостоятельно, списки слов по открытым данным Oxford.</p>');
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     $('#pData').onclick = () => {
       const dot = { ok: '#16a34a', pending: '#d97706', error: '#dc2626' }[syncState] || '#16a34a';
@@ -1647,6 +1656,42 @@
     $('#out').onclick = () => confirmSheet('Выйти из аккаунта?', 'Выйти', async () => { await push(); try { ['R', 'L', 'W'].forEach((k) => localStorage.removeItem('ielts_cat_' + k)); } catch (e) { /* ignore */ } await Cloud.signOut(); });
   }
 
+  // ---------- знакомство до регистрации (Onboarding) ----------
+  const GKEY = 'ielts_v2_guest';
+  const readGuest = () => { try { const o = JSON.parse(localStorage.getItem(GKEY)); return o && o.db; } catch (e) { return null; } };
+  const guestDay = () => { try { return localStorage.getItem('ielts_guest_day') || ''; } catch (e) { return ''; } };
+  const dropGuest = () => { try { localStorage.removeItem(GKEY); localStorage.removeItem('ielts_guest_day'); } catch (e) { /* ignore */ } };
+  const obForce = !!(window.Paid && Paid.preview && /[?&]ob=1(?:&|$)/.test(location.search));
+  let skipOb = false;
+  // На этом устройстве уже входили: показываем обычный вход, а не знакомство
+  const knownDevice = () => { try { return Object.keys(localStorage).some((k) => /^ielts_v2_[0-9a-f-]{16,}$/i.test(k)); } catch (e) { return false; } };
+  const wantOnboarding = () => !!window.Onboarding && !skipOb && !Cloud.hasDestination() && (obForce || !knownDevice());
+  function showOnboarding(o) {
+    $('#tabs').hidden = true; closeSheet(true); stopSpeech();
+    if (!Onboarding.open()) paint('');
+    Onboarding.show(o);
+  }
+  function quickProfile(s) { return OnboardingCore.profilePatch(s, today()); }
+  function guestProfile(s) { return Object.assign({ name: '', module: 'academic', target: { overall: 7.5, min: 7 }, hours: 13, start: nextMonday(today()), skills: { L: 4.5, R: 4.5, W: 4.5, S: 4.5 }, newPerDay: 15, test_date: '' }, quickProfile(s)); }
+  function initOnboarding() {
+    if (!window.Onboarding) return;
+    Onboarding.init({
+      login() { skipOb = true; user = null; Onboarding.close(); route(); },
+      tasks(s) { const p = guestProfile(s); return E.dayTasks(p, today(), CONTENT, RES, []); },
+      // План сохраняем в телефоне сразу, до регистрации: он переживает уход в почту или в Яндекс
+      keep(s) {
+        user = { id: 'guest' }; DB = { profiles: {}, active: null };
+        const q = guestProfile(s);
+        newProfile({ module: q.module, overall: q.target.overall, min: q.target.min, hours: q.hours, start: q.start, L: 4.5, R: 4.5, W: 4.5, S: 4.5 }); Object.assign(P(), quickProfile(s), { firstCard: true }); syncDeck(P()); save();
+        clearTimeout(pushTimer); user = null; DB = { profiles: {}, active: null };
+        try { if (!guestDay()) localStorage.setItem('ielts_guest_day', today()); } catch (e) { /* ignore */ }
+      },
+      guest() { Onboarding.close(); if (isGuest()) return toCards(); return start({ id: 'guest', email: '' }); },
+      toCards() { Onboarding.close(); toCards(); },
+      done: (u) => start(u),
+    });
+  }
+  function toCards() { if (location.hash === '#cards') route(); else location.hash = '#cards'; }
   function viewOnboarding() {
     if (placeDone === null) return viewPlacement((r) => { placeDone = r; viewOnboarding(); }, () => { placeDone = false; viewOnboarding(); });
     const pre = placeDone ? E.placementSkills(placeDone.band) : null;
@@ -1659,6 +1704,7 @@
   const passwordEyeIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg>';
   // Шаг 2 регистрации: код из письма
   function codeStep(em, pw, reset = false) {
+    $('.auth')?.classList.add('code'); if ($('#ahead')) $('#ahead').textContent = 'Введи код из письма';
     if (reset) {
       $('#af').innerHTML = `
         <p class="recovery-address">Если аккаунт существует, код придёт на <strong>${esc(em)}</strong></p>
@@ -1727,24 +1773,39 @@
   }
 
   // ---------- вход ----------
+  let authNotice = '';
+  async function yandexButton() {
+    let id = ''; try { id = await Cloud.yandexId(); } catch (e) { return; }
+    const f = $('#yaSlot'); if (!id || !f || $('#yaGo')) return;
+    const b = document.createElement('button'); b.className = 'ya-btn'; b.type = 'button'; b.id = 'yaGo'; b.innerHTML = Cloud.yaMark + '<span>Войти с Яндекс ID</span>';
+    b.onclick = async () => {
+      const reg = !$('#anote').hidden, yes = $('#acons').checked;
+      if (reg && !yes) { $('#anote').classList.add('bad'); $('#anote').scrollIntoView({ block: 'center' }); $('#aerr').textContent = 'Отметь согласие на обработку данных, без него аккаунт не создать'; return; }
+      b.disabled = true;
+      try { await Cloud.yandexStart(reg && yes); } catch (e) { $('#aerr').textContent = e.message; b.disabled = false; }
+    };
+    f.innerHTML = '<p class="auth-or">или по почте</p>'; f.prepend(b);
+  }
   function viewAuth() {
     $('#tabs').hidden = true;
     let signup = false;
-    paint('<div class="auth"><img class="logo" src="img/logo.png?v=2" alt="IELTS" width="88" height="88"><h1>IELTS Teacher</h1><p class="sub">Войди — данные будут на всех твоих устройствах</p><form id="af"><input id="ae" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="Email" required><div class="pw"><input id="ap" type="password" autocomplete="current-password" placeholder="Пароль" minlength="6" required><button type="button" id="aeye" class="eye" aria-label="Показать пароль" aria-pressed="false">'+passwordEyeIcon+'</button></div><div class="err" id="aerr"></div><label class="mut" id="anote" hidden style="font-size:14px;margin:0 0 10px;display:none;gap:8px;align-items:flex-start"><input id="acons" type="checkbox" style="margin-top:3px;flex:none"><span>Я согласен(на) на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку персональных данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику конфиденциальности</a>. Данные хранятся в России.</span></label><button class="btn p" id="asub" type="submit">Войти</button></form><div style="text-align:center;margin-top:8px"><button class="link" id="forgot" type="button">Забыли пароль?</button><br><button class="link" id="atog" type="button">Нет аккаунта? Создать</button></div><p class="mut" style="font-size:12px;margin-top:18px;text-align:center">Бесплатный проект с открытым кодом (<a href="https://github.com/odkii-builds/ielts-teacher" target="_blank" rel="noopener">GitHub</a>). Не связан с IDP, British Council, Cambridge и, Oxford. Материалы написаны самостоятельно, списки слов — по открытым данным Oxford.</p></div>');
-    if (window.OdkiiBadge) OdkiiBadge.mount($('.auth'));
+    paint('<div class="auth"><p class="auth-mark">IELTS Teacher</p><h1 id="ahead">С возвращением</h1><p class="sub" id="ahint">Твой прогресс откроется на любом устройстве.</p><label class="ob-cons" id="anote" hidden><input id="acons" type="checkbox"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку персональных данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику конфиденциальности</a>. Данные хранятся в России.</span></label><div id="yaSlot"></div><form id="af"><label for="ae">Почта</label><input id="ae" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="name@example.com" required><label for="ap">Пароль</label><div class="pw"><input id="ap" type="password" autocomplete="current-password" placeholder="Минимум 6 символов" minlength="6" required><button type="button" id="aeye" class="eye" aria-label="Показать пароль" aria-pressed="false">' + passwordEyeIcon + '</button></div><div class="err" id="aerr" role="alert"></div><button class="btn p" id="asub" type="submit">Войти</button></form><div class="auth-links"><button class="link" id="forgot" type="button">Забыли пароль?</button><button class="link" id="atog" type="button">Нет аккаунта? Создать</button></div></div>');
+    yandexButton();
     $('#forgot').onclick = () => recoverPassword($('#ae').value.trim());
-    $('#atog').onclick = () => { signup = !signup; $('#forgot').hidden = signup; $('#asub').textContent = signup ? 'Создать аккаунт' : 'Войти'; $('#atog').textContent = signup ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Создать'; $('#ap').autocomplete = signup ? 'new-password' : 'current-password'; $('#aerr').textContent = ''; $('#anote').hidden = !signup; $('#anote').style.display = signup ? 'flex' : 'none'; };
+    $('#atog').onclick = () => { signup = !signup; $('#forgot').hidden = signup; $('#asub').textContent = signup ? 'Создать аккаунт' : 'Войти'; $('#atog').textContent = signup ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Создать'; $('#ap').autocomplete = signup ? 'new-password' : 'current-password'; $('#aerr').textContent = ''; $('#anote').hidden = !signup; $('#ahead').textContent = signup ? 'Создай аккаунт' : 'С возвращением'; $('#ahint').textContent = signup ? 'Прогресс не пропадёт и откроется на любом устройстве.' : 'Твой прогресс откроется на любом устройстве.'; };
+    if (authNotice) { const m = authNotice; authNotice = ''; if (/пока нет/.test(m)) $('#atog').click(); $('#aerr').textContent = m; } // аккаунта нет: сразу показываем создание с согласием
     $('#aeye').onclick = () => { const i = $('#ap'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; $('#aeye').classList.toggle('on', on); $('#aeye').setAttribute('aria-pressed', on); $('#aeye').setAttribute('aria-label', on ? 'Скрыть пароль' : 'Показать пароль'); };
-    if (window.Paid && Paid.preview) { const d = document.createElement('button'); d.className = 'btn'; d.type = 'button'; d.style.marginTop = '10px'; d.textContent = 'Демо без входа (только превью)'; d.onclick = () => start({ id: 'demo-preview', email: 'demo@preview.local' }); $('#af').appendChild(d); }
+    if (window.Paid && Paid.preview) { const d = document.createElement('button'); d.className = 'btn'; d.type = 'button'; d.textContent = 'Демо без входа (только превью)'; d.onclick = () => start({ id: 'demo-preview', email: 'demo@preview.local' }); $('#af').appendChild(d); }
     $('#af').onsubmit = async (e) => {
       e.preventDefault(); const b = $('#asub'); b.disabled = true; $('#aerr').textContent = '';
       try {
         const em = $('#ae').value.trim(), pw = $('#ap').value;
+        if (signup && !$('#acons').checked) $('#anote').classList.add('bad'); else $('#anote')?.classList.remove('bad');
         if (signup && !$('#acons').checked) throw new Error('Для регистрации нужно согласие на обработку данных');
         if (signup) { const sc = await Cloud.signupCode(em); if (sc.required) { b.disabled = false; return codeStep(em, pw); } }
         const r = signup ? await Cloud.signUp(em, pw) : await Cloud.signIn(em, pw);
         if (r.error) throw r.error;
-        if (!r.data.session) { $('#af').innerHTML = '<p style="font-size:17px">Письмо отправлено на <b>' + esc(em) + '</b>.</p><p class="mut">Откройте его и перейдите по ссылке, чтобы подтвердить аккаунт. После перехода вы сразу окажетесь в приложении — входить заново не нужно. Не пришло? Проверьте «Спам».</p>'; return; }
+        if (!r.data.session) { $('#af').innerHTML = '<p style="font-size:17px">Письмо отправлено на <b>' + esc(em) + '</b>.</p><p class="mut">Открой его и перейди по ссылке, чтобы подтвердить аккаунт. После перехода ты сразу окажешься в приложении — входить заново не нужно. Не пришло? Проверь «Спам».</p>'; return; }
         await start(r.data.session.user);
       } catch (err) {
         const m = String(err.message || err);
@@ -1766,7 +1827,12 @@
     $('#tmore').onclick = () => openSheet('<nav class="mlist" aria-label="Разделы">' + MORE.map(([k, n, ic, d]) => '<a class="mrow' + (k === 'reading' ? ' hl' : '') + '" href="#' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '><span class="mic">' + (IC[ic] ? ico(ic) : ic) + '</span><span class="grow"><b>' + n + '</b>' + (d ? '<span class="mut">' + d + '</span>' : '') + '</span><i class="chev" aria-hidden="true"></i></a>').join('') + '</nav>', (el) => { el.querySelectorAll('a').forEach((a) => { a.onclick = () => closeSheet(); }); if (window.OdkiiBadge) OdkiiBadge.mount(el); });
   }
   function route(animate) {
+    if (!user && wantOnboarding()) return showOnboarding();
     if (!user) { window.Usage?.screen('auth'); viewAuth(); window.Gift?.guest(); return; }
+    if (isGuest()) {
+      const wall = OnboardingCore.wall(guestDay(), today());
+      if (wall || (location.hash || '').slice(1).split('/')[0] !== 'cards') return showOnboarding({ step: 'save', later: !wall, wall });
+    }
     closeSheet(true); stopSpeech();
     const parts = (location.hash || '#today').slice(1).split('/'); const tab = parts[0];
     if (!DB.active || !P()) { $('#tabs').hidden = true; window.Usage?.screen('onboarding'); viewOnboarding(); window.Gift?.welcome(); return; } // подарок можно включить сразу, до анкеты
@@ -1808,7 +1874,7 @@
   async function start(u) {
     user = u; sess = null;
     const local = readLocal(); let remote = null, offline = false;
-    try { remote = await Cloud.pull(u.id); } catch (e) { offline = true; }
+    if (!isGuest()) try { remote = await Cloud.pull(u.id); } catch (e) { offline = true; }
     let legacy = null; try { legacy = JSON.parse(localStorage.getItem(LEGACY)); } catch (e) { /* ignore */ }
     const has = (d) => d && d.profiles && Object.keys(d.profiles).length;
     let upload = false;
@@ -1817,6 +1883,13 @@
     else if (local && has(local.db)) { DB = local.db; upload = !offline && !(remote && has(remote.data)); }
     else if (has(legacy)) { DB = legacy; upload = true; }
     else DB = { profiles: {}, active: null };
+    let adopted = false;
+    if (!isGuest() && u.id !== 'demo-preview' && window.OnboardingCore) {
+      const g = OnboardingCore.adopt(DB, readGuest(), offline);
+      DB = g.db; adopted = g.adopted; if (adopted) upload = true;
+      if (g.drop) { dropGuest(); Onboarding.forget(); }
+    }
+    if (window.Onboarding) Onboarding.close();
     // Копии с разных устройств (и с превью) не затирают друг друга: журналы результатов объединяются
     const other = DB === (remote && remote.data) ? local && local.db : remote && remote.data;
     if (has(other) && other !== DB && mergeLogs(DB, other)) upload = true;
@@ -1825,9 +1898,9 @@
     writeLocal(upload || offline); syncState = upload ? 'pending' : 'ok';
     if (upload) push();
     if (offline) toast('Нет связи — работаю с кэшем');
-    if (u.id !== 'demo-preview') Cloud.sendVisits().catch(() => console.warn('Не удалось учесть переход по ссылке'));
-    route();
-    if (window.Paid) Paid.resume(); // возврат с оплаты
+    if (u.id !== 'demo-preview' && !isGuest()) Cloud.sendVisits().catch(() => console.warn('Не удалось учесть переход по ссылке'));
+    if ((adopted || isGuest()) && P() && !Cloud.hasDestination()) toCards(); else route();
+    if (window.Paid && !isGuest()) Paid.resume(); // возврат с оплаты
   }
 
   let deferredInstall = null;
@@ -1845,8 +1918,14 @@
     window.addEventListener('hashchange', () => route());
     if (!Cloud.available()) { $('#view').textContent = 'Не загрузилась библиотека входа. Обнови страницу.'; return; }
     Cloud.onAuth((ev) => { if (ev === 'SIGNED_OUT') { user = null; DB = { profiles: {}, active: null }; route(); } });
+    initOnboarding();
+    const ya = Cloud.yandexReturn ? await Cloud.yandexReturn() : null;
+    if (ya && ya.user) { await start(ya.user); if (ya.passReset) toast('Вход через Яндекс подключён. Старый пароль больше не действует, новый можно задать через «Забыли пароль?»', 7000); return; }
+    if (ya && ya.error) { if (readGuest() && window.Onboarding) return showOnboarding({ step: 'save', notice: ya.error.message }); skipOb = true; authNotice = ya.error.message; }
     try { session = await Cloud.session(); } catch (e) { session = null; }
-    if (session) await start(session.user); else route();
+    if (session && !obForce) await start(session.user);
+    else if (!session && !Cloud.hasDestination() && guestDay() && readGuest() && window.OnboardingCore && OnboardingCore.wall(guestDay(), today())) showOnboarding({ step: 'save', wall: true });
+    else route();
   }
   function writeInfo(id) {
     if (id === 'free') return { kind: segVal('fk'), q: ($('#wq') || {}).value || '' };

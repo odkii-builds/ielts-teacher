@@ -109,17 +109,49 @@ window.Cloud = (function () {
   try { const r = /[?&]ref=([a-z0-9]{8})(?:&|$)/i.exec(location.search); if (r) localStorage.setItem('ielts_ref', JSON.stringify({ s: r[1].toLowerCase(), t: Date.now() })); } catch (e) { /* ignore */ }
   const refTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_ref') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
   const srcTag = () => { try { const o = JSON.parse(localStorage.getItem('ielts_src') || 'null'); return o && o.t > Date.now() - 30 * 864e5 ? o.s : ''; } catch (e) { return ''; } };
+  // Вход через Яндекс ID: код + PKCE. Проверочные строки живут 10 минут, ответ с чужим state отбрасываем
+  const YK = 'ielts_ya';
+  const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const rnd = () => b64u(crypto.getRandomValues(new Uint8Array(32)));
+  let yaId = null;
+  const yandexId = () => yaId || (yaId = call('yandex_cfg', {}).then((j) => String(j.id || '')).catch((e) => { yaId = null; throw e; }));
+  async function yandexStart(consent) {
+    const id = await yandexId(); if (!id) throw new Error('Вход через Яндекс пока не включён');
+    const state = rnd(), verifier = rnd();
+    const hash = b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    localStorage.setItem(YK, JSON.stringify({ state, verifier, consent: !!consent, t: Date.now() }));
+    const u = new URL('https://oauth.yandex.ru/authorize');
+    u.search = new URLSearchParams({ response_type: 'code', client_id: id, redirect_uri: location.origin + '/', state, code_challenge: hash, code_challenge_method: 'S256' }).toString();
+    location.assign(u.href);
+  }
+  async function yandexReturn() {
+    const code = query.get('code'), state = query.get('state');
+    if (!state || !(code || query.get('error'))) return null;
+    let k = null; try { k = JSON.parse(localStorage.getItem(YK) || 'null'); localStorage.removeItem(YK); } catch (e) { /* ignore */ }
+    const url = new URL(location.href); ['code', 'state', 'error', 'error_description', 'cid', 'scope'].forEach((x) => url.searchParams.delete(x));
+    history.replaceState(history.state, '', url.href);
+    if (!code) return { error: new Error('Вход через Яндекс отменён') };
+    if (!k || k.state !== state || !(Date.now() - k.t < 6e5)) return { error: new Error('Вход через Яндекс не завершён. Попробуй ещё раз') };
+    const r = await auth('yandex_login', { code, verifier: k.verifier, consent: k.consent });
+    return r.error ? { error: r.error } : { user: r.data.session.user, passReset: !!r.data.passReset };
+  }
   async function auth(a, email, password, code) {
     try {
-      const j = await call(a, a === 'signup' ? { email, password, code, src: srcTag(), ref: refTag() } : { email, password, code });
+      const ya = a === 'yandex_login', fresh = ya || a === 'signup';
+      const j = await call(a, Object.assign(ya ? { ...email } : { email, password, code }, fresh ? { src: srcTag(), ref: refTag(), ob: (window.Usage && Usage.variant(null)) || undefined } : {}));
       try { localStorage.setItem(TK, j.token); } catch (e) { /* ignore */ }
       const session = { user: j.user, access_token: j.token };
-      if (a === 'signup' && j.created === true) { link.signup = link.pending[link.pending.length - 1] || ''; saveLink(); }
+      if (fresh && j.created === true) { link.signup = link.pending[link.pending.length - 1] || ''; saveLink(); }
       subs.forEach((f) => f('SIGNED_IN', session));
-      return { data: { session }, error: null };
+      return { data: { session, passReset: j.passReset === true }, error: null };
     } catch (e) { return { data: { session: null }, error: e }; }
   }
   return {
+    yandexId, yandexStart, yandexReturn,
+    // Знак Яндекса для кнопки входа
+    yaMark: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#fc3f1d"/><path d="M13.6 18.5h2.2V5.5h-3.2c-3.1 0-4.8 1.6-4.8 4 0 1.9.9 3 2.6 4.2l-2.9 4.8h2.4l3.2-5.4-1.1-.8c-1.4-.9-2-1.6-2-3.1 0-1.3.9-2.2 2.6-2.2h1z" fill="#fff"/></svg>',
+    // Есть ли прямая цель у ссылки (?go=, подарок): тогда онбординг не показываем
+    hasDestination: () => !!(link.go || giftCode()),
     available: () => true,
     async session() { const t = tok(), u = t && who(t); return u ? { user: u, access_token: t } : null; },
     resetCode: email => call('reset_code', { email }),

@@ -169,6 +169,50 @@
     return { skill, title, minutes, desc: desc || '', resource: resKey ? resFor(resKey, ctx.content, ctx.resources, ctx.idx) : null, id: '' };
   }
 
+  /* Занятия с честной длительностью. block берёт самое большое, что влезает в оставшиеся минуты; время не растягиваем. */
+  const early_ = (ctx) => ctx.phase.id === 'P0' || ctx.phase.id === 'P1';
+  function block(skill, room, ctx) {
+    const { idx, sev } = ctx, tag = weakTag(sev, skill), T = (minutes, title, desc, res) => fixedTask(skill, title, minutes, desc, res, ctx);
+    if (skill === 'L') {
+      if (tag && L_TAG[tag] && idx % 2 === 0 && room >= 15) return T(15, 'Аудирование: ' + L_TAG[tag], 'Это слабое место по журналу ошибок. Одна часть теста, потом разбор.', 'L:basic');
+      if (room >= 40) return T(40, 'Аудирование: полный тест, 4 части', 'Запись звучит один раз, как на экзамене. Потом сверь ошибки с текстом записи.', 'L:test');
+      if (room >= 25) return T(25, 'Аудирование: две части теста и разбор', 'Запись один раз. После сдачи найди в тексте записи место каждой ошибки.', 'L:test');
+      if (room >= 15) return T(15, 'Аудирование: одна часть теста и разбор', 'Запись один раз. После сдачи найди в тексте записи место каждой ошибки.', 'L:test');
+      if (room >= 10) return T(10, 'Аудирование: диктант, 5 предложений', 'Слушай, записывай, сверяй. Непонятные слова добавь в карточки.', 'L:basic');
+    } else if (skill === 'R') {
+      if (tag && R_TAG[tag] && idx % 2 === 0 && room >= 20) return T(20, 'Чтение: ' + R_TAG[tag], 'Это слабое место по журналу ошибок. Один текст, смотри на этот тип заданий.', 'R:test');
+      if (room >= 60) return T(60, 'Чтение: полный тест, три текста', '60 минут без пауз, как на экзамене.', 'R:test');
+      if (room >= 45) return T(45, 'Чтение: два текста и разбор', 'По 20 минут на текст. Потом найди в тексте доказательство для каждой ошибки.', 'R:test');
+      if (room >= 30) return T(30, 'Чтение: текст за 20 минут и разбор', 'Потом найди в тексте доказательство для каждой ошибки.', 'R:test');
+      if (room >= 20) return T(20, 'Чтение: один текст по таймеру', '20 минут, как на экзамене.', 'R:test');
+    } else if (skill === 'W') {
+      if (!early_(ctx) && room >= 20) {
+        const essay = idx % 2 === 0 && room >= 40, minutes = essay ? (room >= 50 ? 50 : 40) : (room >= 30 ? 30 : 20);
+        return skillTask('W', Object.assign({}, ctx, { idx: essay ? idx : idx % 2 ? idx : idx + 1, minutes }));
+      }
+      const q = pick(ctx.content.writingPrompts, idx);
+      if (room >= 25) return T(25, 'Письмо: два связных абзаца', 'Тема: «' + q.text + '». Один абзац — одна идея и пример, 80–120 слов. Проверь по чек-листу и исправь.', 'W');
+      if (room >= 15) return T(15, 'Письмо: один абзац', 'Тема: «' + q.text + '». Одна идея и пример, 50–70 слов. Перечитай и исправь ошибки.', 'W');
+    }
+    return null;
+  }
+  const cardsTask = (m) => ({ skill: 'V', title: m > 5 ? 'Карточки: повтори слова и выучи новые' : 'Карточки: повтори слова', minutes: m, desc: 'Приложение само покажет, что пора повторить. Учи слово вместе с примером.', resource: null, id: '' });
+  /** Занятия ровно на budget минут: карточки, главное занятие дня, потом то, что влезло. */
+  function compose(budget, order, ctx) {
+    let cards = budget <= 25 ? 5 : budget <= 45 ? 10 : 15, left = budget - cards;
+    const main = [], used = new Set();
+    const add = (s, room) => { const b = block(s, room, ctx); if (!b || used.has(b.title)) return false; main.push(b); used.add(b.title); left -= b.minutes; return true; };
+    // на главное занятие не хватило из-за карточек: в этот день обходимся без них
+    if (!add(order[0], left) && block(order[0], budget, ctx)) { left = budget; cards = 0; add(order[0], left); }
+    for (const s of order.slice(1).concat(order)) if (left >= 10) add(s, left);
+    const err = left >= 5 && (cards || left >= 5) ? Math.min(10, left) : 0; left -= err;
+    if (cards) { const more = Math.min(10, left); cards += more; left -= more; }
+    const tasks = (cards ? [cardsTask(cards)] : []).concat(main);
+    if (left >= 5) tasks.push(fixedTask('V', 'Закрепление слов: свои предложения', left, 'Возьми новые сочетания слов и придумай с каждым предложение.', 'V', ctx));
+    if (err) tasks.push({ skill: 'ALL', title: 'Разбор ошибок', minutes: err, desc: 'Вкладка «Ошибки»: что написал и как правильно.', resource: null, id: '' });
+    return tasks;
+  }
+
   /** Задания на конкретную дату. Детерминированно (одинаковый вход → одинаковый выход). */
   function dayTasks(profile, date, content, resources, errors) {
     const week = weekNo(profile.start, date);
@@ -184,7 +228,12 @@
     const srs = () => ({ skill: 'V', title: 'Карточки: повтори старые слова и выучи новые', minutes: 15, desc: 'Вкладка «Карточки». Приложение само покажет, что пора повторить, и добавит новые слова. Учи слово вместе с примером, а не отдельно.', resource: null, id: '' });
     const recap = () => ({ skill: 'ALL', title: 'Недельный обзор: прогресс, топ-3 ошибки, план на неделю', minutes: 20, desc: 'Вкладка «Прогресс». Один вывод и одно изменение на следующую неделю.', resource: null, id: '' });
 
-    if (phase.id === 'P0') {
+    // Главное занятие дня. Второе — то, что по весам отстаёт сильнее; говорение не предлагаем: в приложении его не потренировать
+    const mainOf = { 1: 'L', 2: 'R', 3: 'W', 4: 'L', 5: 'W', 6: ['L', 'R', 'W'][week % 3], 0: week % 2 ? 'R' : 'L' }[dow];
+    const order = [mainOf].concat(SK.filter((x) => x !== mainOf && x !== 'S').sort((a, b) => w[b] - w[a]));
+    if (profile.daily) {
+      tasks.push(...compose(Math.max(15, r5(profile.daily)), order, ctx));
+    } else if (phase.id === 'P0') {
       const round = week;
       const m = { 1: ['L', 'Стартовая проверка Аудирование: полный официальный тест, без пауз', 'L:test'], 2: ['R', 'Стартовая проверка Чтение: полный официальный тест (60 мин)', 'R:test'], 3: ['W', 'Стартовая проверка письма: задание 1 (20 мин) + задание 2 (40 мин)', 'W'], 4: ['S', 'Стартовая проверка говорения: запись ответов на части 1–3', 'S'] };
       if (m[dow]) {

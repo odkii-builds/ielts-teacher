@@ -169,6 +169,7 @@ window.Paid = (function () {
   const clubDue = () => { if (!(ent.club > 0)) return false; const u = Date.parse(ent.club_until || '') || 0; return u <= Date.now() + 5 * DAY; };
   const ddmm = (t) => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0'); };
   function banner(where) {
+    if (H && H.userId && H.userId() === 'guest') return ''; // подарки и бонусы работают только с аккаунтом
     if (!enabled || ent.ban) return '';
     if (where === 'writing') {
       // Экран заданий: не продаём, а зовём написать эссе. Продажа — только когда эссе уже написано (лист «Анализ текста»).
@@ -233,6 +234,7 @@ window.Paid = (function () {
     return q[ROT_I % q.length] || null;
   }
   function rotHtml(x, where) {
+    if (H && H.userId && H.userId() === 'guest') return ''; // подарки и бонусы работают только с аккаунтом
     if (!x || x[0] === 'review' || x[0] === 'native') return '';
     if (x[0] === 'ny') return nySmall(nyNow(), where);
     if (x[0] === 'gift') return Gift.banner(where);
@@ -406,7 +408,7 @@ window.Paid = (function () {
   // Реальный режим: ответ приходит с сервера (Groq), права и списание тоже на сервере. Включается кнопкой в демо-панели и только при входе в аккаунт.
   // Реальный режим (сервер, ИИ, тестовая оплата Robokassa): в проде всегда; в превью — для настоящего аккаунта, если не включён «Демо-пример».
   // Пользователь «Демо без входа» всегда в демо.
-  const realUser = () => { const id = H && H.userId ? H.userId() : null; return !!id && id !== 'demo-preview'; };
+  const realUser = () => { const id = H && H.userId ? H.userId() : null; return !!id && id !== 'demo-preview' && id !== 'guest'; };
   const real = () => LIVE || (realUser() && LS('ielts_pd_real') !== '0');
   // Счётчики воронки на сервере (без персональных данных). Только в реальном режиме, ошибки не мешают.
   const ev = (k) => { if (real() && window.Cloud && Cloud.ev) Cloud.ev(k).catch(() => {}); };
