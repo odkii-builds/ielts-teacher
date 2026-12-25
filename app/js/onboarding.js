@@ -43,6 +43,14 @@
     const path = now && goal > now ? '<b class="ob-path" style="left:' + X(now) + '%;width:' + (X(goal) - X(now)) + '%"></b>' : '';
     return '<div class="ob-ruler" aria-hidden="true">' + t + path + (now ? '<b class="ob-dot" style="left:' + X(now) + '%"></b>' : '') + (goal ? '<b class="ob-goal" style="left:' + X(goal) + '%"></b>' : '') + '</div>';
   }
+  // Картинка над вопросом: занимает верх, чтобы варианты были под большим пальцем
+  const ART = {
+    why: '<circle cx="48" cy="48" r="24"/><path d="M24 48h48M48 24c8 7 11 15 11 24s-3 17-11 24c-8-7-11-15-11-24s3-17 11-24z"/>',
+    target: '<circle cx="46" cy="50" r="23"/><circle cx="46" cy="50" r="12"/><circle cx="46" cy="50" r="2"/><path d="M46 50l22-22M62 26v8h8"/>',
+    when: '<rect x="24" y="28" width="48" height="42" rx="8"/><path d="M24 41h48M36 22v12M60 22v12M37 54h6M53 54h6M37 62h6"/>',
+    q: '<path d="M48 33c-6-5-14-6-24-4v38c10-2 18-1 24 4 6-5 14-6 24-4V29c-10-2-18-1-24 4zM48 33v38"/>',
+  };
+  const art = (k) => '<div class="ob-art" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + ART[k] + '</svg></div>';
   const opts = (name, list, cur) => '<div class="ob-opts" role="group">' + list.map(([k, t, d]) => '<button type="button" class="ob-opt' + (k === cur ? ' on' : '') + '" data-' + name + '="' + k + '">' + (d || '') + '<b>' + t + '</b>' + '</button>').join('') + '</div>';
   const cta = (id, t, cls) => '<button type="button" class="ob-cta' + (cls ? ' ' + cls : '') + '" id="' + id + '">' + t + '</button>';
 
@@ -125,11 +133,11 @@
       },
     }),
     why: () => ({
-      html: '<h1>Зачем тебе IELTS?</h1>' + opts('why', [['study', 'Учёба за границей', WHYI.study], ['work', 'Работа или переезд', WHYI.work], ['home', 'Школа или вуз здесь', WHYI.home], ['self', 'Для себя', WHYI.self]], S.why),
+      html: art('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', [['study', 'Учёба за границей', WHYI.study], ['work', 'Работа или переезд', WHYI.work], ['home', 'Школа или вуз здесь', WHYI.home], ['self', 'Для себя', WHYI.self]], S.why),
       on(r) { pick(r, 'why', (k) => { S.why = k; mark('why'); go('target'); }); },
     }),
     target: () => ({
-      html: '<h1>Какой балл нужен?</h1><div class="ob-dial" id="obDial"></div><p class="ob-note ob-c">Потяни шкалу. Цель можно поменять в любой момент.</p>',
+      html: art('target') + '<h1>Какой балл нужен?</h1><div class="ob-dial" id="obDial"></div><p class="ob-note ob-c">Потяни шкалу. Цель можно поменять в любой момент.</p>',
       foot: cta('obGo', 'Дальше') + '<button type="button" class="ob-link" id="obUnk">Пока не знаю</button>',
       on(r) {
         const d = BandDial.mount(r.querySelector('#obDial'), { value: S.target, onChange(v) { S.target = v; } });
@@ -139,14 +147,14 @@
       },
     }),
     when: () => ({
-      html: '<h1>Когда экзамен?</h1>' + opts('when', [['3m', 'В ближайшие 3 месяца'], ['6m', 'Через 3–6 месяцев'], ['later', 'Больше чем через полгода'], ['none', 'Дату ещё не выбрал(а)']], S.when),
+      html: art('when') + '<h1>Когда экзамен?</h1>' + opts('when', [['3m', 'В ближайшие 3 месяца'], ['6m', 'Через 3–6 месяцев'], ['later', 'Больше чем через полгода'], ['none', 'Дату ещё не выбрал(а)']], S.when),
       on(r) { pick(r, 'when', (k) => { S.when = k; mark('when'); go('q'); }); },
     }),
     q: () => {
       const q = C.nextQuestion(S.answers);
       if (!q) { S.step = 'read'; return SCREENS.read(); }
       return {
-        html: '<p class="ob-kick">Вопрос ' + (S.answers.length + 1) + ' из 7</p><h1 class="ob-q" lang="en">' + esc(q.q).replace('___', '<span class="ob-gap" role="img" aria-label="пропуск"></span>') + '</h1>' + answers(q.o),
+        html: art('q') + '<p class="ob-kick">Вопрос ' + (S.answers.length + 1) + ' из 7</p><h1 class="ob-q" lang="en">' + esc(q.q).replace('___', '<span class="ob-gap" role="img" aria-label="пропуск"></span>') + '</h1>' + answers(q.o),
         foot: '<button type="button" class="ob-link" id="obSkip">Не знаю</button>',
         on(r) { answer(r, q.a, q.why, (ok) => { S.answers.push({ id: q.id, ok }); mark('q' + S.answers.length); go(S.answers.length < C.N ? 'q' : 'read'); }); },
       };
@@ -256,7 +264,7 @@
   window.Onboarding = {
     tint,
     init(h) { H = h; },
-    show(o) { opt = o || {}; S = C.resume(store.get(), Date.now()); if (opt.step) S.step = opt.step; if (opt.notice) notice = opt.notice; mount(); draw(0); },
+    show(o) { opt = o || {}; S = C.resume(store.get(), Date.now()); if (opt.step === 'test') { if (C.STEPS.indexOf(S.step) < C.STEPS.indexOf('q')) S.step = 'q'; store.set(); } else if (opt.step) S.step = opt.step; if (opt.notice) notice = opt.notice; mount(); draw(0); },
     close, started: () => !!store.get(), forget: store.clear, open: () => !!el,
   };
 })();

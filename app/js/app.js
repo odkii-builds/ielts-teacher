@@ -1828,6 +1828,8 @@
     $('#tmore').onclick = () => openSheet('<nav class="mlist" aria-label="Разделы">' + MORE.map(([k, n, ic, d]) => '<a class="mrow' + (k === 'reading' ? ' hl' : '') + '" href="#' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '><span class="mic">' + (IC[ic] ? ico(ic) : ic) + '</span><span class="grow"><b>' + n + '</b>' + (d ? '<span class="mut">' + d + '</span>' : '') + '</span><i class="chev" aria-hidden="true"></i></a>').join('') + '</nav>', (el) => { el.querySelectorAll('a').forEach((a) => { a.onclick = () => closeSheet(); }); if (window.OdkiiBadge) OdkiiBadge.mount(el); });
   }
   function route(animate) {
+    // Ссылка «Пройти тест уровня» без входа: сразу вопросы, регистрация не нужна
+    if (!user && window.Onboarding && Cloud.destination && Cloud.destination() === 'placement') { Cloud.takeDestination(); return showOnboarding({ step: 'test' }); }
     if (!user && wantOnboarding()) return showOnboarding();
     if (!user) { window.Usage?.screen('auth'); viewAuth(); window.Gift?.guest(); return; }
     if (isGuest()) {

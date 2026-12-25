@@ -168,3 +168,9 @@ body:has(.auth){background:#0045fd radial-gradient(circle 62vmin at 50% 26vh,rgb
 .auth .recovery-back{margin-left:-6px}.auth.recovery h1{margin:22px 0 24px}
 .ob[data-look=c][data-step=save] .ob-foot{position:relative;background:none}
 body:has(.auth) #pddemo{display:none}
+
+/* Варианты ближе к большому пальцу: экран выровнен по центру, сверху картинка */
+.ob:not([data-step=save]) .ob-screen{justify-content:center}
+.ob-art{width:104px;height:104px;flex:none;margin:0 auto 22px;border-radius:50%;background:color-mix(in srgb,var(--fg) 12%,transparent);color:var(--fg);display:grid;place-items:center}
+.ob-art svg{width:84px;height:84px}
+@media(max-height:700px){.ob-art{display:none}}
