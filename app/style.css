@@ -355,6 +355,7 @@ mark.ans sup{font-size:10px;font-weight:800;margin-left:2px;opacity:.85}
 .seg button.on[data-q]{background:var(--acc);color:var(--accfg);font-weight:700;box-shadow:none}.seg button.on[data-q]:disabled{opacity:1}
 
 .bd{position:relative;text-align:center;user-select:none;-webkit-user-select:none}
+.bd .bd-num{color:var(--acc)}
 .bd-num{display:inline-flex;align-items:flex-start;line-height:1;font-weight:700;letter-spacing:-.05em;font-variant-numeric:tabular-nums;font-size:clamp(104px,36vw,156px)}
 .bd-w{height:1.24em;line-height:1.24em;margin-block:-.12em;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 10%,#000 90%,transparent);mask:linear-gradient(transparent,#000 10%,#000 90%,transparent);padding:0 .04em}
 .bd-w i{display:block;font-style:normal;will-change:transform}.bd-w b{display:block;height:1.24em;font-weight:inherit}
