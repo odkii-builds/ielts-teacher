@@ -171,6 +171,17 @@ body:has(.auth) #pddemo{display:none}
 
 /* Варианты ближе к большому пальцу: экран выровнен по центру, сверху картинка */
 .ob:not([data-step=save]) .ob-screen{justify-content:center}
-.ob-art{width:104px;height:104px;flex:none;margin:0 auto 22px;border-radius:50%;background:color-mix(in srgb,var(--fg) 12%,transparent);color:var(--fg);display:grid;place-items:center}
-.ob-art svg{width:84px;height:84px}
-@media(max-height:700px){.ob-art{display:none}}
+.ob .ob-pic{display:block;width:112px;height:112px;flex:none;margin:0 auto 20px}
+.ob .ob-pic.sm{width:72px;height:72px;margin-bottom:12px}
+.ob .ob-mini{width:30px;height:30px;flex:none}
+@media(max-height:700px){.ob .ob-pic{width:76px;height:76px;margin-bottom:12px}}
+@media(max-height:600px){.ob .ob-pic{display:none}}
+.ob[data-step=save] .ob-screen{justify-content:center}
+.ob-savetop{margin-bottom:26px}.ob-savetop .ob-route{margin:0 0 30px}.ob-savetop h1{margin:0;text-align:center}
+.ob [hidden]{display:none!important}
+#obYa .ya-btn{margin-bottom:10px}
+.ob #obByMail{background:rgba(255,255,255,.16);color:#fff}
+.ob[data-step=save] form{gap:10px}
+.ob[data-step=save] .ob-cons{margin:20px 0 0;align-items:center}
+.ob[data-step=save] .ob-need{margin:8px 0 0 36px}
+.ob[data-step=save] #obErr:empty{display:none}

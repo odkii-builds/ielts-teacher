@@ -70,6 +70,7 @@
     if (s.target >= 4 && s.target <= 9 && s.target * 2 % 1 === 0) o.target = s.target;
     if (Array.isArray(s.answers)) o.answers = s.answers.filter((a) => a && byId[a.id]).slice(0, N).map((a) => ({ id: a.id, ok: a.ok === true }));
     if (typeof s.read === 'boolean') o.read = s.read;
+    if (s.test === true) o.test = true;
     if (STEPS.indexOf(o.step) > 4 && o.answers.length < N) o.step = 'q';
     else if (STEPS.indexOf(o.step) > 5 && o.read === null) o.step = 'read';
     return o;

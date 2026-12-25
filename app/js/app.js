@@ -615,7 +615,7 @@
     if (p.firstDay !== t0) { p.firstDay = t0; p.firstN = 0; }
     p.firstN += 1; if (p.firstN === 5) window.Usage?.funnel('task');
     sess.counter += 1; sess.last = c.id; save(); cst.cur = null; refill(p);
-    if (isGuest() && p.firstCard) { delete p.firstCard; save(); window.Usage?.funnel('first'); return showOnboarding({ step: 'save', later: true }); }
+    if (isGuest() && p.firstCard) { delete p.firstCard; save(); window.Usage?.funnel('first'); return showOnboarding({ step: 'save', wall: true }); }
     drawCards();
   }
   function drawLearn() {
@@ -1665,7 +1665,9 @@
   let skipOb = false;
   // На этом устройстве уже входили: показываем обычный вход, а не знакомство
   const knownDevice = () => { try { return Object.keys(localStorage).some((k) => /^ielts_v2_[0-9a-f-]{16,}$/i.test(k)); } catch (e) { return false; } };
-  const wantOnboarding = () => !!window.Onboarding && !skipOb && !Cloud.hasDestination() && (obForce || !knownDevice());
+  // Ссылка на раздел с нового телефона: сначала знакомство и регистрация, потом сам раздел
+  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'cards'].includes(Cloud.destination());
+  const wantOnboarding = () => !!window.Onboarding && !skipOb && (!Cloud.hasDestination() || toSection()) && (obForce || !knownDevice());
   function showOnboarding(o) {
     $('#tabs').hidden = true; closeSheet(true); stopSpeech();
     if (!Onboarding.open()) paint('');
@@ -1833,8 +1835,8 @@
     if (!user && wantOnboarding()) return showOnboarding();
     if (!user) { window.Usage?.screen('auth'); viewAuth(); window.Gift?.guest(); return; }
     if (isGuest()) {
-      const wall = OnboardingCore.wall(guestDay(), today());
-      if (wall || (location.hash || '').slice(1).split('/')[0] !== 'cards') return showOnboarding({ step: 'save', later: !wall, wall });
+      // Гостей больше не заводим; кто остался с прошлой версии, сохраняет прогресс в аккаунт
+      return showOnboarding({ step: 'save', wall: true });
     }
     closeSheet(true); stopSpeech();
     const parts = (location.hash || '#today').slice(1).split('/'); const tab = parts[0];

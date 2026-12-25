@@ -20,12 +20,9 @@
   let look = 'a';
   function setLook(k) { look = LOOKS[k] ? k : 'a'; if (preview()) try { sessionStorage.setItem('ielts_ob_look', look); } catch (e) { /* ignore */ } }
   const line = (d) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const WHYI = {
-    study: line('<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 11.8V16c0 1.3 2.2 2.5 5 2.5s5-1.2 5-2.5v-4.2M21 9.5V15"/>'),
-    work: line('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.3 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.3-3.5-8.5s1-6 3.5-8.5z"/>'),
-    home: line('<path d="M4 20V10l8-5.5L20 10v10zM9.5 20v-6h5v6"/>'),
-    self: line('<path d="M12 4l2 5.6 5.5 2-5.5 2-2 5.6-2-5.6-5.5-2 5.5-2z"/>'),
-  };
+  // Картинка над вопросом (Fluent Emoji 3D, лицензия MIT): показывает, о чём вопрос
+  const pic = (k, cls) => '<img class="' + (cls || 'ob-pic') + '" src="img/ob/' + k + '.webp" alt="" width="112" height="112">';
+  const WHYI = { study: pic('study', 'ob-mini'), work: pic('work', 'ob-mini'), home: pic('home', 'ob-mini'), self: pic('self', 'ob-mini') };
   /* Маршрут от текущего балла к цели. Кривая одна и та же, это рисунок, а не прогноз по дням */
   const CURVE = 'M12 128 C 122 128 178 38 324 38';
   // Баллы стоят над точками, подписи под осью: линия их не пересекает. Кружок едет сам (animateMotion), размер любой
@@ -43,19 +40,12 @@
     const path = now && goal > now ? '<b class="ob-path" style="left:' + X(now) + '%;width:' + (X(goal) - X(now)) + '%"></b>' : '';
     return '<div class="ob-ruler" aria-hidden="true">' + t + path + (now ? '<b class="ob-dot" style="left:' + X(now) + '%"></b>' : '') + (goal ? '<b class="ob-goal" style="left:' + X(goal) + '%"></b>' : '') + '</div>';
   }
-  // Картинка над вопросом: занимает верх, чтобы варианты были под большим пальцем
-  const ART = {
-    why: '<circle cx="48" cy="48" r="24"/><path d="M24 48h48M48 24c8 7 11 15 11 24s-3 17-11 24c-8-7-11-15-11-24s3-17 11-24z"/>',
-    target: '<circle cx="46" cy="50" r="23"/><circle cx="46" cy="50" r="12"/><circle cx="46" cy="50" r="2"/><path d="M46 50l22-22M62 26v8h8"/>',
-    when: '<rect x="24" y="28" width="48" height="42" rx="8"/><path d="M24 41h48M36 22v12M60 22v12M37 54h6M53 54h6M37 62h6"/>',
-    q: '<path d="M48 33c-6-5-14-6-24-4v38c10-2 18-1 24 4 6-5 14-6 24-4V29c-10-2-18-1-24 4zM48 33v38"/>',
-  };
-  const art = (k) => '<div class="ob-art" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + ART[k] + '</svg></div>';
   const opts = (name, list, cur) => '<div class="ob-opts" role="group">' + list.map(([k, t, d]) => '<button type="button" class="ob-opt' + (k === cur ? ' on' : '') + '" data-' + name + '="' + k + '">' + (d || '') + '<b>' + t + '</b>' + '</button>').join('') + '</div>';
   const cta = (id, t, cls) => '<button type="button" class="ob-cta' + (cls ? ' ' + cls : '') + '" id="' + id + '">' + t + '</button>';
 
   function progress() {
     const base = { why: 1, target: 2, when: 3, q: 4 + S.answers.length, read: 10, report: 11, plan: 12, save: 13 };
+    if (S.test) Object.assign(base, { q: 1 + S.answers.length, read: 7, target: 8, when: 9, report: 10, plan: 11, save: 12 });
     return S.step === 'start' ? 0 : base[S.step] / 13;
   }
   function draw(dir) {
@@ -86,10 +76,12 @@
   }
   function go(step, dir) { S.step = step; store.set(); draw(dir || 1); }
   function goBack() {
+    if (S.test && S.step === 'q' && !S.answers.length) { S.test = false; return go('start', -1); }
+    if (S.test && S.step === 'target') { S.read = null; return go('read', -1); }
+    if (S.test && S.step === 'report') return go('when', -1);
     if (S.step === 'q' && S.answers.length) { S.answers.pop(); store.set(); return draw(-1); }
     if (S.step === 'read') { S.answers.pop(); return go('q', -1); }
     if (S.step === 'report') { S.read = null; return go('read', -1); }
-    if (S.step === 'save' && opt.later) return H.toCards();
     const i = C.STEPS.indexOf(S.step); go(C.STEPS[Math.max(0, i - 1)], -1);
   }
   const pick = (root, attr, fn) => root.querySelectorAll('[data-' + attr + ']').forEach((b) => { b.onclick = () => { root.querySelectorAll('[data-' + attr + ']').forEach((x) => { x.classList.toggle('on', x === b); x.disabled = true; }); setTimeout(() => fn(b.dataset[attr]), REDUCE() ? 0 : 160); }; });
@@ -133,11 +125,11 @@
       },
     }),
     why: () => ({
-      html: art('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', [['study', 'Учёба за границей', WHYI.study], ['work', 'Работа или переезд', WHYI.work], ['home', 'Школа или вуз здесь', WHYI.home], ['self', 'Для себя', WHYI.self]], S.why),
+      html: pic('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', [['study', 'Учёба за границей', WHYI.study], ['work', 'Работа или переезд', WHYI.work], ['home', 'Школа или вуз здесь', WHYI.home], ['self', 'Для себя', WHYI.self]], S.why),
       on(r) { pick(r, 'why', (k) => { S.why = k; mark('why'); go('target'); }); },
     }),
     target: () => ({
-      html: art('target') + '<h1>Какой балл нужен?</h1><div class="ob-dial" id="obDial"></div><p class="ob-note ob-c">Потяни шкалу. Цель можно поменять в любой момент.</p>',
+      html: '<h1>Какой балл нужен?</h1><div class="ob-dial" id="obDial"></div><p class="ob-note ob-c">Потяни шкалу. Цель можно поменять в любой момент.</p>',
       foot: cta('obGo', 'Дальше') + '<button type="button" class="ob-link" id="obUnk">Пока не знаю</button>',
       on(r) {
         const d = BandDial.mount(r.querySelector('#obDial'), { value: S.target, onChange(v) { S.target = v; } });
@@ -147,22 +139,22 @@
       },
     }),
     when: () => ({
-      html: art('when') + '<h1>Когда экзамен?</h1>' + opts('when', [['3m', 'В ближайшие 3 месяца'], ['6m', 'Через 3–6 месяцев'], ['later', 'Больше чем через полгода'], ['none', 'Дату ещё не выбрал(а)']], S.when),
-      on(r) { pick(r, 'when', (k) => { S.when = k; mark('when'); go('q'); }); },
+      html: pic('when') + '<h1>Когда экзамен?</h1>' + opts('when', [['3m', 'В ближайшие 3 месяца'], ['6m', 'Через 3–6 месяцев'], ['later', 'Больше чем через полгода'], ['none', 'Дату ещё не выбрал(а)']], S.when),
+      on(r) { pick(r, 'when', (k) => { S.when = k; mark('when'); go(S.test ? 'report' : 'q'); }); },
     }),
     q: () => {
       const q = C.nextQuestion(S.answers);
       if (!q) { S.step = 'read'; return SCREENS.read(); }
       return {
-        html: art('q') + '<p class="ob-kick">Вопрос ' + (S.answers.length + 1) + ' из 7</p><h1 class="ob-q" lang="en">' + esc(q.q).replace('___', '<span class="ob-gap" role="img" aria-label="пропуск"></span>') + '</h1>' + answers(q.o),
+        html: pic(q.id) + '<p class="ob-kick">Вопрос ' + (S.answers.length + 1) + ' из 7</p><h1 class="ob-q" lang="en">' + esc(q.q).replace('___', '<span class="ob-gap" role="img" aria-label="пропуск"></span>') + '</h1>' + answers(q.o),
         foot: '<button type="button" class="ob-link" id="obSkip">Не знаю</button>',
         on(r) { answer(r, q.a, q.why, (ok) => { S.answers.push({ id: q.id, ok }); mark('q' + S.answers.length); go(S.answers.length < C.N ? 'q' : 'read'); }); },
       };
     },
     read: () => ({
-      html: '<p class="ob-kick">Вопрос 7 из 7. Как на экзамене</p><blockquote lang="en">' + esc(C.READ.text) + '</blockquote><h1 class="ob-q sm" lang="en">' + esc(C.READ.claim) + '</h1>' + answers(C.READ.o),
+      html: pic('read', 'ob-pic sm') + '<p class="ob-kick">Вопрос 7 из 7. Как на экзамене</p><blockquote lang="en">' + esc(C.READ.text) + '</blockquote><h1 class="ob-q sm" lang="en">' + esc(C.READ.claim) + '</h1>' + answers(C.READ.o),
       foot: '<button type="button" class="ob-link" id="obSkip">Не знаю</button>',
-      on(r) { answer(r, C.READ.a, C.READ.why, (ok) => { S.read = ok; mark('q7'); go('report'); }); },
+      on(r) { answer(r, C.READ.a, C.READ.why, (ok) => { S.read = ok; mark('q7'); go(S.test ? 'target' : 'report'); }); },
     }),
     report: () => {
       const e = C.estimate(S.answers, S.read), right = S.answers.filter((a) => a.ok).length + (S.read ? 1 : 0);
@@ -190,12 +182,13 @@
       };
     },
     save: () => {
-      const e = C.estimate(S.answers, S.read);
+      const e = C.estimate(S.answers, S.read), up = S.target > e.band;
       return {
-        html: '<h1>' + (opt.wall ? 'Создай аккаунт, чтобы продолжить' : 'Сохрани результат и план') + '</h1><p>Сейчас около ' + n1(e.band) + ', цель ' + n1(S.target) + '. С аккаунтом прогресс не пропадёт и откроется на любом устройстве.</p>' +
-          '<label class="ob-cons"><input type="checkbox" id="obCons"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку персональных данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику конфиденциальности</a>. Данные хранятся в России.</span></label><p class="ob-err ob-need" id="obNeed" role="alert" hidden>Отметь согласие, без него аккаунт не создать.</p>' +
-          '<div id="obYa"></div><form id="obForm" novalidate><label for="obMail">Почта</label><input id="obMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" placeholder="name@example.com"><button class="ob-cta" type="submit">Получить код</button></form><p class="ob-err" id="obErr" role="alert"></p>',
-        foot: (opt.wall ? '' : '<button type="button" class="ob-link" id="obLater">Позже</button>') + '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
+        html: '<div class="ob-savetop">' + (up ? route(n1(e.band), n1(S.target), 'сейчас', 'цель') : pic('go')) + '<h1>' + (opt.wall ? 'Сохрани свой прогресс' : up ? 'Сохрани свой путь к ' + n1(S.target) : 'Сохрани свой план') + '</h1></div>' +
+          '<div id="obYa"></div><button type="button" class="ob-cta" id="obByMail" hidden>Продолжить по почте</button>' +
+          '<form id="obForm" novalidate hidden><input id="obMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" aria-label="Почта" placeholder="Твоя почта"><button class="ob-cta" type="submit">Начать учиться</button></form>' +
+          '<label class="ob-cons"><input type="checkbox" id="obCons"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику</a></span></label><p class="ob-err ob-need" id="obNeed" role="alert" hidden>Поставь галочку, без неё аккаунт не создать.</p><p class="ob-err" id="obErr" role="alert"></p>',
+        foot: '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
         on(r) { mark('save'); save(r); },
       };
     },
@@ -213,14 +206,16 @@
   }
   function save(r) {
     if (notice) { say(r, notice); notice = ''; }
-    const later = el.querySelector('#obLater');
-    if (later) later.onclick = () => { mark('later'); H.guest(); };
+    reveal(r);
+    const by = r.querySelector('#obByMail'), form = r.querySelector('#obForm');
+    const byMail = (focus) => { by.hidden = true; form.hidden = false; if (focus) r.querySelector('#obMail').focus({ preventScroll: true }); };
+    by.onclick = () => byMail(true);
     el.querySelector('#obHave').onclick = () => { mark('have'); H.login(); };
     Cloud.yandexId().then((id) => {
-      const slot = r.querySelector('#obYa'); if (!id || !slot) return;
-      slot.innerHTML = '<button type="button" class="ya-btn" id="obYaGo">' + Cloud.yaMark + '<span>Войти с Яндекс ID</span></button><p class="ob-or">или по почте</p>';
+      const slot = r.querySelector('#obYa'); if (!slot) return; if (!id) return byMail(); if (form.hidden) by.hidden = false;
+      slot.innerHTML = '<button type="button" class="ya-btn" id="obYaGo">' + Cloud.yaMark + '<span>Войти с Яндекс ID</span></button>';
       slot.querySelector('#obYaGo').onclick = async (x) => { if (!consent(r)) return; x.currentTarget.disabled = true; mark('reg_ya'); try { await Cloud.yandexStart(true); } catch (e) { say(r, errText(e)); const b = r.querySelector('#obYaGo'); if (b) b.disabled = false; } };
-    }).catch(() => {});
+    }).catch(() => byMail());
     r.querySelector('#obForm').onsubmit = async (x) => {
       x.preventDefault(); const mail = r.querySelector('#obMail').value.trim(), b = x.target.querySelector('button');
       if (!consent(r)) return;
@@ -234,7 +229,7 @@
   function randomPass() { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); }
   async function finish(mail, c) { const x = await Cloud.signUp(mail, randomPass(), c); if (x.error) throw x.error; await H.done(x.data.session.user); }
   function code(r, mail) {
-    r.innerHTML = '<h1>Введи код из письма</h1><p>Отправили на ' + esc(mail) + '. Если письма нет, проверь «Спам».</p><form id="obCode" novalidate><label for="obC">Код, 6 цифр</label><input id="obC" class="ob-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="ob-cta" type="submit">Подтвердить</button></form><p class="ob-err" id="obErr" role="alert"></p><p class="ob-note">Пароль придумывать не нужно. Задать его можно позже через «Забыли пароль?».</p>';
+    r.innerHTML = '<h1>Введи код из письма</h1><p>Отправили на ' + esc(mail) + '. Если письма нет, проверь «Спам».</p><form id="obCode" novalidate><label for="obC">Код, 6 цифр</label><input id="obC" class="ob-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="ob-cta" type="submit">Начать учиться</button></form><p class="ob-err" id="obErr" role="alert"></p><p class="ob-note">Пароль придумывать не нужно. Задать его можно позже через «Забыли пароль?».</p>';
     el.querySelector('.ob-foot').innerHTML = '<button type="button" class="ob-link" id="obAgain" disabled></button><button type="button" class="ob-link" id="obMailBack">Изменить почту</button>';
     const i = r.querySelector('#obC'), again = el.querySelector('#obAgain'); i.focus();
     let t = 60; const tick = () => { if (!again.isConnected) return clearInterval(iv); again.disabled = t > 0; again.textContent = t > 0 ? 'Отправить ещё раз через ' + t-- + ' с' : 'Отправить ещё раз'; };
@@ -256,6 +251,7 @@
     el.innerHTML = '<div class="ob-top"><button type="button" class="ob-back" aria-label="Назад">' + back + '</button><div class="ob-bar" aria-hidden="true"><i></i></div></div><div class="ob-main"></div><div class="ob-foot"></div><div class="ob-sheet" role="status"></div>';
     el.querySelector('.ob-back').onclick = goBack;
     document.body.appendChild(el); document.body.classList.add('ob-on'); tint(true);
+    C.BANK.map((q) => q.id).concat('why', 'when', 'read', 'go').forEach((k) => { new Image().src = 'img/ob/' + k + '.webp'; });
     el.dataset.look = document.body.dataset.look = 'c';
     let k = (window.Usage && Usage.variant(preview() ? 'x' : Math.random)) || 'a';
     if (preview()) { k = new URLSearchParams(location.search).get('look') || 'a'; try { k = sessionStorage.getItem('ielts_ob_look') || k; } catch (e) { /* ignore */ } } setLook(k);
@@ -264,7 +260,7 @@
   window.Onboarding = {
     tint,
     init(h) { H = h; },
-    show(o) { opt = o || {}; S = C.resume(store.get(), Date.now()); if (opt.step === 'test') { if (C.STEPS.indexOf(S.step) < C.STEPS.indexOf('q')) S.step = 'q'; store.set(); } else if (opt.step) S.step = opt.step; if (opt.notice) notice = opt.notice; mount(); draw(0); },
+    show(o) { opt = o || {}; S = C.resume(store.get(), Date.now()); if (opt.step === 'test') { if (C.STEPS.indexOf(S.step) < C.STEPS.indexOf('q') && !S.test) { S.step = 'q'; S.test = !S.when; } store.set(); } else if (opt.step) S.step = opt.step; if (opt.notice) notice = opt.notice; mount(); draw(0); },
     close, started: () => !!store.get(), forget: store.clear, open: () => !!el,
   };
 })();
