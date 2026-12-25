@@ -20,8 +20,9 @@
   let look = 'a';
   function setLook(k) { look = LOOKS[k] ? k : 'a'; if (preview()) try { sessionStorage.setItem('ielts_ob_look', look); } catch (e) { /* ignore */ } }
   const line = (d) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  // Картинка над вопросом (Fluent Emoji 3D, лицензия MIT): показывает, о чём вопрос
-  const pic = (k, cls) => '<img class="' + (cls || 'ob-pic') + '" src="img/ob/' + k + '.webp" alt="" width="112" height="112">';
+  // Эмодзи над вопросом показывает о чём он. Рисует сам телефон: на iPhone это эмодзи Apple
+  const EMO = { a1: '⚽', a2: '🏪', a3: '✈️', a4: '🎬', a5: '💼', b1: '🔑', b2: '🚌', b3: '📅', b4: '☔', c1: '📊', c2: '🤝', c3: '⚖️', c4: '🌍', d1: '💡', d2: '🔬', d3: '📝', d4: '🗺️', read: '🏛️', why: '🧳', when: '🗓️', go: '🚀', study: '🎓', work: '💼', home: '🏫', self: '✨' };
+  const pic = (k, cls) => '<span class="' + (cls || 'ob-pic') + '" aria-hidden="true">' + EMO[k] + '</span>';
   const WHYI = { study: pic('study', 'ob-mini'), work: pic('work', 'ob-mini'), home: pic('home', 'ob-mini'), self: pic('self', 'ob-mini') };
   /* Маршрут от текущего балла к цели. Кривая одна и та же, это рисунок, а не прогноз по дням */
   const CURVE = 'M12 128 C 122 128 178 38 324 38';
@@ -251,7 +252,6 @@
     el.innerHTML = '<div class="ob-top"><button type="button" class="ob-back" aria-label="Назад">' + back + '</button><div class="ob-bar" aria-hidden="true"><i></i></div></div><div class="ob-main"></div><div class="ob-foot"></div><div class="ob-sheet" role="status"></div>';
     el.querySelector('.ob-back').onclick = goBack;
     document.body.appendChild(el); document.body.classList.add('ob-on'); tint(true);
-    C.BANK.map((q) => q.id).concat('why', 'when', 'read', 'go').forEach((k) => { new Image().src = 'img/ob/' + k + '.webp'; });
     el.dataset.look = document.body.dataset.look = 'c';
     let k = (window.Usage && Usage.variant(preview() ? 'x' : Math.random)) || 'a';
     if (preview()) { k = new URLSearchParams(location.search).get('look') || 'a'; try { k = sessionStorage.getItem('ielts_ob_look') || k; } catch (e) { /* ignore */ } } setLook(k);

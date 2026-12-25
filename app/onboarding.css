@@ -171,10 +171,10 @@ body:has(.auth) #pddemo{display:none}
 
 /* Варианты ближе к большому пальцу: экран выровнен по центру, сверху картинка */
 .ob:not([data-step=save]) .ob-screen{justify-content:center}
-.ob .ob-pic{display:block;width:112px;height:112px;flex:none;margin:0 auto 20px}
-.ob .ob-pic.sm{width:72px;height:72px;margin-bottom:12px}
-.ob .ob-mini{width:30px;height:30px;flex:none}
-@media(max-height:700px){.ob .ob-pic{width:76px;height:76px;margin-bottom:12px}}
+.ob .ob-pic,.ob .ob-mini{display:block;flex:none;margin:0 auto 22px;font:400 92px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;letter-spacing:0;color:#fff}
+.ob .ob-pic.sm{font-size:60px;margin-bottom:12px}
+.ob .ob-mini{font-size:26px;margin:0;width:34px;text-align:center}
+@media(max-height:700px){.ob .ob-pic{font-size:64px;margin-bottom:12px}}
 @media(max-height:600px){.ob .ob-pic{display:none}}
 .ob[data-step=save] .ob-screen{justify-content:center}
 .ob-savetop{margin-bottom:26px}.ob-savetop .ob-route{margin:0 0 30px}.ob-savetop h1{margin:0;text-align:center}
