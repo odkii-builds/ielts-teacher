@@ -48,7 +48,7 @@ window.Cloud = (function () {
   }
   function out() { try { localStorage.removeItem(TK); } catch (e) { /* ignore */ } subs.forEach((f) => f('SIGNED_OUT', null)); }
   const source = (query.get('src') || query.get('utm_source') || (query.get('gift') ? 'gift' : '')).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
-  const destinations = ['today','placement','listening','reading','writing','cards','premium','trial','club','gift','gifts'];
+  const destinations = ['today','placement','listening','reading','writing','review','cards','premium','trial','club','gift','gifts'];
   let link = { pending: [], sent: [], signup: '', go: '' };
   try {
     const saved = JSON.parse(sessionStorage.getItem('ielts_link') || 'null');
