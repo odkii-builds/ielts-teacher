@@ -85,15 +85,15 @@ window.Cloud = (function () {
   }
   // Ответы из знакомства сохраняем вместе с аккаунтом: один раз и снова, если изменились
   async function sendAnswers(p) {
-    let tg = '', old = '';
-    const key = 'ielts_oba_' + ((who(tok()) || {}).id || '');
-    try { tg = localStorage.getItem('ielts_tg') || ''; old = localStorage.getItem(key) || ''; } catch (e) { return; }
+    let tg = '', old = '', fresh = false;
+    const uid = (who(tok()) || {}).id || '', key = 'ielts_oba_' + uid;
+    try { tg = localStorage.getItem('ielts_tg') || ''; fresh = !!uid && localStorage.getItem('ielts_mailok') === uid; old = localStorage.getItem(key) || ''; } catch (e) { return; }
     const q = p && p.placement && p.placement.quick ? p.placement : null;
     const ob = p && (p.why || p.when) ? { why: p.why, when: p.when, target: p.target && p.target.overall, minutes: p.daily, band: q ? q.band : null, weak: q ? q.weak : [], ans: q ? q.ans : {} } : null;
     const sign = ob ? JSON.stringify(ob) : '';
-    if (!tg && (!ob || sign === old)) return;
-    await call('ob_save', { token: tok(), ob: ob || undefined, tg: tg || undefined });
-    try { localStorage.setItem(key, sign); if (tg) localStorage.removeItem('ielts_tg'); } catch (e) { /* ignore */ }
+    if (!tg && !fresh && (!ob || sign === old)) return;
+    await call('ob_save', { token: tok(), ob: ob || undefined, tg: tg || undefined, mail: fresh ? 1 : undefined });
+    try { localStorage.setItem(key, sign); if (fresh) localStorage.removeItem('ielts_mailok'); if (tg) localStorage.removeItem('ielts_tg'); } catch (e) { /* ignore */ }
   }
   const destination = () => link.go; // куда ведёт ссылка: можно посмотреть до входа, переход не тратится
   function takeDestination() {
@@ -165,7 +165,11 @@ window.Cloud = (function () {
       const j = await call(a, Object.assign(ya ? { ...email } : { email, password, code }, fresh ? { src: srcTag(), ref: refTag(), ob: (window.Usage && Usage.variant(null)) || undefined } : {}));
       try { localStorage.setItem(TK, j.token); } catch (e) { /* ignore */ }
       const session = { user: j.user, access_token: j.token };
-      if (fresh && j.created === true) { link.signup = link.pending[link.pending.length - 1] || ''; saveLink(); }
+      if (fresh && j.created === true) {
+        // Новый аккаунт принял политику, где сказано о письмах про скидки и подарки: сообщим об этом серверу
+        try { localStorage.setItem('ielts_mailok', j.user.id); } catch (e) { /* ignore */ }
+        link.signup = link.pending[link.pending.length - 1] || ''; saveLink();
+      }
       subs.forEach((f) => f('SIGNED_IN', session));
       return { data: { session, passReset: j.passReset === true }, error: null };
     } catch (e) { return { data: { session: null }, error: e }; }
