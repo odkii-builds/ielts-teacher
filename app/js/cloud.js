@@ -60,6 +60,8 @@ window.Cloud = (function () {
   if (source && !link.sent.includes(source)) {
     link.pending = link.pending.filter(tag => tag !== source).concat(source);
   }
+  // Метка чата из ссылки бота: после входа бот узнаёт, чей это аккаунт
+  if (/^[a-f0-9]{16}$/.test(query.get('tg') || '')) { try { localStorage.setItem('ielts_tg', query.get('tg')); } catch (e) { /* ignore */ } }
   if (query.has('go')) link.go = destinations.includes(query.get('go')) ? query.get('go') : '';
   // Старые ссылки из директа приходят до загрузки профиля и онбординга.
   if (!query.has('go') && location.hash === '#trial') {
@@ -80,6 +82,18 @@ window.Cloud = (function () {
   function dropParam(name) {
     if (!query.has(name) || typeof history === 'undefined') return;
     try { const url = new URL(location.href); url.searchParams.delete(name); history.replaceState(history.state, '', url.href); } catch (e) { /* адрес останется прежним */ }
+  }
+  // Ответы из знакомства сохраняем вместе с аккаунтом: один раз и снова, если изменились
+  async function sendAnswers(p) {
+    let tg = '', old = '';
+    const key = 'ielts_oba_' + ((who(tok()) || {}).id || '');
+    try { tg = localStorage.getItem('ielts_tg') || ''; old = localStorage.getItem(key) || ''; } catch (e) { return; }
+    const q = p && p.placement && p.placement.quick ? p.placement : null;
+    const ob = p && (p.why || p.when) ? { why: p.why, when: p.when, target: p.target && p.target.overall, minutes: p.daily, band: q ? q.band : null, weak: q ? q.weak : [], ans: q ? q.ans : {} } : null;
+    const sign = ob ? JSON.stringify(ob) : '';
+    if (!tg && (!ob || sign === old)) return;
+    await call('ob_save', { token: tok(), ob: ob || undefined, tg: tg || undefined });
+    try { localStorage.setItem(key, sign); if (tg) localStorage.removeItem('ielts_tg'); } catch (e) { /* ignore */ }
   }
   const destination = () => link.go; // куда ведёт ссылка: можно посмотреть до входа, переход не тратится
   function takeDestination() {
@@ -188,7 +202,7 @@ window.Cloud = (function () {
     // Состояние одного своего заказа: 'paid' | 'new' | null (не найден)
     async orderStatus(inv) { const o = (await call('my_orders', { token: tok(), inv })).orders.find((x) => x.inv === Number(inv)); return o ? o.status : null; },
     shouldSendEvent,
-    sendVisits, destination, takeDestination, giftCode, giftWant, giftClear,
+    sendVisits, sendAnswers, destination, takeDestination, giftCode, giftWant, giftClear,
     // Подарочные сертификаты: карточка по коду (и без входа), мои купленные, включить на своём аккаунте
     async giftInfo(code) { return call('gift_info', { code }); },
     async giftMine() { return call('gift_mine', { token: tok() }); },

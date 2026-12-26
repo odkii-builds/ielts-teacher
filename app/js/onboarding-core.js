@@ -81,7 +81,7 @@
     // Две недели «стартовых проверок» по 70 минут пропускаем: уровень уже примерно известен, а человек выбрал своё время
     const start = new Date(Date.parse(today + 'T00:00:00Z') - 14 * 864e5).toISOString().slice(0, 10);
     return { target: { overall: s.target, min: Math.max(4, s.target - 0.5) }, daily: s.minutes, hours: HOURS[s.minutes], newPerDay: WORDS[s.minutes], start, test_date: '',
-      skills: { L: lo, R: e.band, W: lo, S: lo }, why: s.why, when: s.when, placement: { cefr: e.cefr, band: e.band, byLv: {}, weak: e.weak, date: today, quick: true } };
+      skills: { L: lo, R: e.band, W: lo, S: lo }, why: s.why, when: s.when, placement: { cefr: e.cefr, band: e.band, byLv: {}, weak: e.weak, date: today, quick: true, ans: Object.fromEntries(s.answers.map((a) => [a.id, a.ok ? 1 : 0]).concat([['read', s.read ? 1 : 0]])) } };
   }
   function gapText(band, target) {
     const d = target - band;

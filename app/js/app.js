@@ -1903,7 +1903,7 @@
     writeLocal(upload || offline); syncState = upload ? 'pending' : 'ok';
     if (upload) push();
     if (offline) toast('Нет связи — работаю с кэшем');
-    if (u.id !== 'demo-preview' && !isGuest()) Cloud.sendVisits().catch(() => console.warn('Не удалось учесть переход по ссылке'));
+    if (u.id !== 'demo-preview' && !isGuest()) { Cloud.sendVisits().catch(() => console.warn('Не удалось учесть переход по ссылке')); Cloud.sendAnswers(P()).catch(() => { /* повторим при следующем входе */ }); }
     if ((adopted || isGuest()) && P() && !Cloud.hasDestination()) toCards(); else route();
     if (window.Paid && !isGuest()) Paid.resume(); // возврат с оплаты
   }

@@ -46,7 +46,7 @@
 
   function progress() {
     const base = { why: 1, target: 2, when: 3, q: 4 + S.answers.length, read: 10, report: 11, plan: 12, save: 13 };
-    if (S.test) Object.assign(base, { q: 1 + S.answers.length, read: 7, target: 8, when: 9, report: 10, plan: 11, save: 12 });
+    if (S.test) Object.assign(base, { q: S.answers.length, read: 6, why: 7, target: 8, when: 9, report: 10, plan: 11, save: 12 });
     return S.step === 'start' ? 0 : base[S.step] / 13;
   }
   function draw(dir) {
@@ -78,7 +78,7 @@
   function go(step, dir) { S.step = step; store.set(); draw(dir || 1); }
   function goBack() {
     if (S.test && S.step === 'q' && !S.answers.length) { S.test = false; return go('start', -1); }
-    if (S.test && S.step === 'target') { S.read = null; return go('read', -1); }
+    if (S.test && S.step === 'why') { S.read = null; return go('read', -1); }
     if (S.test && S.step === 'report') return go('when', -1);
     if (S.step === 'q' && S.answers.length) { S.answers.pop(); store.set(); return draw(-1); }
     if (S.step === 'read') { S.answers.pop(); return go('q', -1); }
@@ -155,7 +155,7 @@
     read: () => ({
       html: pic('read', 'ob-pic sm') + '<p class="ob-kick">Вопрос 7 из 7. Как на экзамене</p><blockquote lang="en">' + esc(C.READ.text) + '</blockquote><h1 class="ob-q sm" lang="en">' + esc(C.READ.claim) + '</h1>' + answers(C.READ.o),
       foot: '<button type="button" class="ob-link" id="obSkip">Не знаю</button>',
-      on(r) { answer(r, C.READ.a, C.READ.why, (ok) => { S.read = ok; mark('q7'); go(S.test ? 'target' : 'report'); }); },
+      on(r) { answer(r, C.READ.a, C.READ.why, (ok) => { S.read = ok; mark('q7'); go(S.test ? 'why' : 'report'); }); },
     }),
     report: () => {
       const e = C.estimate(S.answers, S.read), right = S.answers.filter((a) => a.ok).length + (S.read ? 1 : 0);
