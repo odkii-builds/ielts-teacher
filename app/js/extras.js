@@ -43,7 +43,7 @@
     const now = Date.now(), OPEN = window.ClubState ? ClubState.OPEN_AT : 0, disc = OPEN + 2 * 864e5, sale = now < disc;
     const left = (cst.sub || '').match(/Осталось (\d+)/), price = sale ? 799 : 999;
     const shut = cst.k === 'closed' || (cst.k === 'list' || cst.k === 'tg') && window.ClubState && ClubState.CLOSE_AT && now >= ClubState.CLOSE_AT;
-    const nextTxt = (window.ClubState && ClubState.NEXT) || '10 января';
+    const nextTxt = (window.ClubState && ClubState.NEXT) || '17 января';
     const head = cover + '<div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">IELTS Teacher Club · ' + (shut ? 'следующий поток ' + nextTxt : 'второй поток') + '</div><h2 style="margin:4px 0 12px">Месяц подготовки к IELTS вместе</h2><div class="list">' +
       row('M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4z M20 5h-6 M20 5v13h-6', shut ? 'Каждый месяц — новый спринт' : 'Весь месяц — Reading', shut ? 'Месяц на один раздел IELTS. Сейчас идёт Reading, следующий поток стартует ' + nextTxt : 'Стратегии, ловушки TRUE / FALSE / NOT GIVEN, тексты каждый день') +
       row('M4 6h16v15H4z M8 3v5m8-5v5M4 10h16m-12 5 3 3 5-6', 'Задание каждый день', 'Небольшая порция и чек-ин в чате — утром и вечером') +

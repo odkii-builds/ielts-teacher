@@ -27,9 +27,9 @@ test('после закрытия набора: только лист ожида
   const now = CLOSE_AT + H;
   const s = clubStatus({ now, spots: 3 });
   assert.strictEqual(s.k, 'closed');
-  assert.match(s.title, /10 января/);
+  assert.match(s.title, /17 января/);
   assert.strictEqual(clubStatus({ now, inList: true, hasTg: true }).k, 'list');
-  assert.match(clubStatus({ now, inList: true, hasTg: true }).title, /10 января/);
+  assert.match(clubStatus({ now, inList: true, hasTg: true }).title, /17 января/);
   assert.strictEqual(clubStatus({ now, inList: true, hasTg: false }).k, 'tg');
   assert.strictEqual(clubStatus({ now, member: true, until: Date.UTC(2027, 0, 10, 9) }).k, 'member');
   assert.strictEqual(clubStatus({ now, spots: 3, payLink: true, discountUntil: 0 }).k, 'open');
