@@ -1666,7 +1666,7 @@
   // На этом устройстве уже входили: показываем обычный вход, а не знакомство
   const knownDevice = () => { try { return Object.keys(localStorage).some((k) => /^ielts_v2_[0-9a-f-]{16,}$/i.test(k)); } catch (e) { return false; } };
   // Ссылка на раздел с нового телефона: сначала знакомство и регистрация, потом сам раздел
-  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'cards'].includes(Cloud.destination());
+  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'review', 'cards'].includes(Cloud.destination());
   const wantOnboarding = () => !!window.Onboarding && !skipOb && (!Cloud.hasDestination() || toSection()) && (obForce || !knownDevice());
   function showOnboarding(o) {
     $('#tabs').hidden = true; closeSheet(true); stopSpeech();
@@ -1844,6 +1844,13 @@
     const destination = (user.id !== 'demo-preview' || Cloud.giftCode?.()) && Cloud.takeDestination();
     if (destination && location.hash !== '#' + destination) {
       location.hash = '#' + destination;
+      return;
+    }
+    // Ссылка ?go=review: «Письмо» и сразу лист расширенного разбора
+    if (tab === 'review') {
+      history.replaceState(history.state, '', location.pathname + location.search + '#writing');
+      route(animate);
+      if (window.Paid && Paid.enabled) setTimeout(() => Paid.openReview(), 300);
       return;
     }
     renderTabs(tab);

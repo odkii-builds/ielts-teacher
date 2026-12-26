@@ -1115,7 +1115,7 @@ window.Paid = (function () {
 
   return {
     giftApi: () => ({ H, offer, planOf, loadOffer, real, cta, ev, fresh, ent: () => ent, alreadyPaid, leave }), recoverNote, nyFx: () => '<span class="ny-fall" aria-hidden="true">' + nyFall(0) + '</span>' + NY_SNOW,
-    enabled, ent: () => ent, preview: PREVIEW, nyBanner, rotSlot, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
+    enabled, ent: () => ent, openReview: () => start(), preview: PREVIEW, nyBanner, rotSlot, reviewHistory, bindWritingPremium, readingPremium: () => !!ent.prem, confetti, real, shop: async (sec) => { await fresh(true); paywall(undefined, sec); }, premium, fresh, ent: () => ent, saveEnt: save,
     init(h) {
       H = { ...h, openSheet(html, mount) {
         h.openSheet(html, el => {
