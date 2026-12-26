@@ -70,8 +70,8 @@ test('клуб: подтверждение доступно только чер�
   window.Next.clubSheet(); // теперь открывается из ротации баннеров
 
   const join = control('nwj');
-  assert.match(sheetHtml, /Premium на 30 дней/);
-  assert.match(sheetHtml, /Reading/);
+  assert.match(sheetHtml, /Premium на весь поток/);
+  assert.match(sheetHtml, /Listening/);
   assert.doesNotMatch(sheetHtml, /nwtime/);
   assert.equal(join.disabled, true);
   assert.equal(join.textContent, 'Подтвердить участие · 15 сек');

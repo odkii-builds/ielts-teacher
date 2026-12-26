@@ -34,3 +34,10 @@ test('после закрытия набора: только лист ожида
   assert.strictEqual(clubStatus({ now, member: true, until: Date.UTC(2027, 0, 10, 9) }).k, 'member');
   assert.strictEqual(clubStatus({ now, spots: 3, payLink: true, discountUntil: 0 }).k, 'open');
 });
+test('сервер открыл продажи: набор открыт и без Reading', () => {
+  const { CLOSE_AT } = require('../app/js/club-state.js');
+  const now = CLOSE_AT + 30 * 24 * H;
+  const s = clubStatus({ now, sales: true, spots: 0, inList: true, hasTg: true });
+  assert.strictEqual(s.k, 'open');
+  assert.match(s.sub, /Listening/);
+});

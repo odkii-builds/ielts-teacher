@@ -213,7 +213,7 @@ window.Paid = (function () {
     const until = Date.parse(ent.club_until || '') || 0;
     let payLink = false;
     try { if (/[?&]clubpay=1/.test(location.search)) sessionStorage.setItem('clubpay', '1'); payLink = sessionStorage.getItem('clubpay') === '1'; } catch (e) { payLink = false; }
-    return ClubState.clubStatus({ now, member: ent.club > 0 && until > now, until, inList: cs !== 'join', hasTg: cs === 'queued', spots, discountUntil: disc, payLink });
+    return ClubState.clubStatus({ now, member: ent.club > 0 && until > now, until, inList: cs !== 'join', hasTg: cs === 'queued', spots, discountUntil: disc, payLink, sales: !!o.club_sales });
   }
   function rotQueue() {
     const q = [], left = ent.premium_until ? (Date.parse(ent.premium_until) - Date.now()) / DAY : 0;
@@ -355,7 +355,7 @@ window.Paid = (function () {
       document.getElementById('pdnew2').onclick = toWriting;
     });
   }
-  const SKU_NAME = { one: 'Один полный разбор', five: 'Пакет из 5 разборов', prem: 'Premium · 30 дней', prem3: 'Premium · 3 месяца', club: 'Клуб · 30 дней', gift1: 'Подарок: Premium · 1 месяц', gift3: 'Подарок: Premium · 3 месяца', gift6: 'Подарок: Premium · 6 месяцев' };
+  const SKU_NAME = { one: 'Один полный разбор', five: 'Пакет из 5 разборов', prem: 'Premium · 30 дней', prem3: 'Premium · 3 месяца', club: 'Клуб · поток с 17 января', gift1: 'Подарок: Premium · 1 месяц', gift3: 'Подарок: Premium · 3 месяца', gift6: 'Подарок: Premium · 6 месяцев' };
   async function myOrders() {
     H.openSheet('<h2>Мои покупки</h2><p class="pd-dots" style="text-align:center;margin:24px 0">&nbsp;<i></i><i></i><i></i></p>');
     let L = []; try { L = (await Cloud.myOrders()).orders; } catch (e) { H.closeSheet(); H.toast(String(e.message || e)); return; }
@@ -567,12 +567,12 @@ window.Paid = (function () {
   ];
   const packOpts = (sec) => { const l = sec.toLowerCase(); return [[l + '10', PACK_NAME(l + '10'), ['Любые 10 тестов на выбор', 'Остаются навсегда'], false], [l + '5', PACK_NAME(l + '5'), ['Любые 5 тестов на выбор', 'Остаются навсегда'], false]]; };
   // Клуб показывается первым, только если сервер включил его в предложение (участникам); тогда отметка «Выгоднее всего» только у клуба
-  const CLUB_OPT = ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], true];
+  const CLUB_OPT = ['club', 'Клуб · поток с 17 января', ['Premium входит', 'Listening-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], true];
   const isMember = () => ent.club > 0 && (Date.parse(ent.club_until || '') || 0) > Date.now();
-  const CLUB_OPEN = false; // набор в Клуб закрыт: строка видна, цены и оплаты нет, только лист ожидания (включить к 3-му потоку)
-  const hasClub = () => CLUB_OPEN && !isMember() && offer().plans.some((x) => x.sku === 'club');
+  // Продажи включает сервер (выключатель в админке), сайт выкатывать не нужно
+  const hasClub = () => !!offer().club_sales && !isMember() && offer().plans.some((x) => x.sku === 'club');
   const clubClosed = () => !hasClub() && !isMember();
-  const clubClosedOpt = () => ['club', 'Клуб · 30 дней', ['Premium входит', 'Reading-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], false];
+  const clubClosedOpt = () => ['club', 'Клуб · поток с 17 января', ['Premium входит', 'Listening-спринт: задание каждый день', 'Созвон раз в неделю и чат в Telegram'], false];
   let SHOPSEC = ''; // '' — разборы эссе; L/R/W — пакеты раздела
   // Premium уже есть, а разборы на сегодня/месяц кончились: продлевать Premium бессмысленно — предлагаем только разовые разборы
   const capHit = () => !!(CTX && !SHOPSEC && ent.prem && dailyLeft() <= 0);
