@@ -195,6 +195,6 @@ body:has(.auth) #pddemo{display:none}
 .ob-reveal .ob-first h1{animation:ob-up .5s cubic-bezier(.23,1,.32,1) both}.ob-reveal .ob-first p{animation:ob-up .5s cubic-bezier(.23,1,.32,1) .08s both}
 .ob-reveal .ob-goals .ob-opt{animation:ob-up .45s cubic-bezier(.23,1,.32,1) .18s both}.ob-reveal .ob-goals .ob-opt:nth-child(2){animation-delay:.24s}.ob-reveal .ob-goals .ob-opt:nth-child(3){animation-delay:.3s}.ob-reveal .ob-goals .ob-opt:nth-child(4){animation-delay:.36s}
 .ob-reveal .ob-other{animation:ob-in .4s linear .5s both}
-@media(max-height:600px){.ob-first .ob-route{width:62%}.ob-goals{margin-top:18px}}
-@media(max-height:760px){.ob-first .ob-route{width:78%}.ob-hero.ob-first .ob-route{margin-bottom:20px}.ob-goals{margin-top:20px}.ob-hero.ob-first{padding:0}.ob-other{margin-top:4px}}
-@media(max-height:600px){.ob-hero.ob-first .ob-route{width:52%;margin-bottom:14px}.ob-goals{margin-top:14px}}
+@media(max-height:600px){.ob-goals{margin-top:18px}}
+@media(max-height:760px){.ob-hero.ob-first .ob-route{margin-bottom:16px}.ob-goals{margin-top:16px}.ob-hero.ob-first{padding:0}.ob-first .ob-route .top{padding-top:22px}.ob-other{margin-top:4px}}
+@media(max-height:600px){.ob-hero.ob-first .ob-route{margin-bottom:8px}.ob-first .ob-route .top{padding-top:14px}.ob-first .ob-route .cap{display:none}.ob-first .ob-route b{font-size:28px}.ob-first h1{font-size:26px}.ob-first p{font-size:15px;margin:0}.ob-goals{margin-top:12px}.ob-goals .ob-opt{min-height:54px}}
