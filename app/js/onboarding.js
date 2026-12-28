@@ -42,7 +42,7 @@
   const cta = (id, t, cls) => '<button type="button" class="ob-cta' + (cls ? ' ' + cls : '') + '" id="' + id + '">' + t + '</button>';
 
   function progress() {
-    const base = { why: 1, target: 2, when: 3, q: 4 + S.answers.length, read: 10, report: 11, plan: 12, save: 13 };
+    const base = { target: 1, why: 2, when: 3, q: 4 + S.answers.length, read: 10, report: 11, plan: 12, save: 13 };
     if (S.test) Object.assign(base, { q: S.answers.length, read: 6, why: 7, target: 8, when: 9, report: 10, plan: 11, save: 12 });
     return S.step === 'start' ? 0 : base[S.step] / 13;
   }
@@ -80,7 +80,8 @@
     if (S.step === 'q' && S.answers.length) { S.answers.pop(); store.set(); return draw(-1); }
     if (S.step === 'read') { S.answers.pop(); return go('q', -1); }
     if (S.step === 'report') { S.read = null; return go('read', -1); }
-    if (!S.test && S.step === 'target') return go('start', -1);
+    if (!S.test && (S.step === 'target' || S.step === 'why')) return go('start', -1);
+    if (!S.test && S.step === 'when') return go('why', -1);
     const i = C.STEPS.indexOf(S.step); go(C.STEPS[Math.max(0, i - 1)], -1);
   }
   const pick = (root, attr, fn) => root.querySelectorAll('[data-' + attr + ']').forEach((b) => { b.onclick = () => { root.querySelectorAll('[data-' + attr + ']').forEach((x) => { x.classList.toggle('on', x === b); x.disabled = true; }); setTimeout(() => fn(b.dataset[attr]), REDUCE() ? 0 : 160); }; });
@@ -113,28 +114,31 @@
   }
 
   const SCREENS = {
-    // Первый экран сразу с вопросом: обещание сверху, ответ вместо кнопки «Узнать». Ответ считается шагом why
+    // Первый экран: маршрут и один вопрос о цели. На месте цели знак вопроса, ответ встаёт туда сам
     start: () => ({
-      html: '<div class="ob-hero ob-first"><div class="ob-roll" id="obRoll"></div><h1>Сколько тебе до нужного балла IELTS?</h1><p>7 вопросов, 2 минуты, без регистрации</p><h2 class="ob-ask">Зачем тебе IELTS?</h2>' + opts('why', WHYS, S.why) + '</div>',
+      html: '<div class="ob-hero ob-first">' + route('', '?', 'сейчас', 'цель') + '<h1>Какой балл IELTS тебе нужен?</h1><p>Покажем, сколько до него осталось. 2&nbsp;минуты, без&nbsp;регистрации</p><div class="ob-goals" role="group" aria-label="Балл">' + [6.5, 7, 7.5, 8].map((v) => '<button type="button" class="ob-opt" data-goal="' + v + '"><b>' + n1(v) + '</b></button>').join('') + '</div><button type="button" class="ob-link ob-other" id="obOther">Другой балл или пока не знаю</button></div>',
       foot: '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
       on(r) {
-        mark('start');
-        pick(r, 'why', (k) => { S.why = k; mark('why'); go('target'); });
+        mark('start'); reveal(r);
+        r.querySelectorAll('[data-goal]').forEach((x) => { x.onclick = () => {
+          r.querySelectorAll('button').forEach((y) => { y.disabled = true; }); x.classList.add('on');
+          S.target = +x.dataset.goal; mark('target'); r.querySelector('.r2').textContent = n1(S.target); r.classList.add('ob-set');
+          later(() => go('why'), REDUCE() ? 0 : 420);
+        }; });
+        r.querySelector('#obOther').onclick = () => go('target');
         el.querySelector('#obHave').onclick = () => { mark('have'); H.login(); };
-        rollTo(r.querySelector('#obRoll'), 5, 7, 1400, 350);
       },
     }),
-    // Отдельным экраном вопрос остаётся там, где знакомство начинается с теста
     why: () => ({
       html: pic('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', WHYS, S.why),
-      on(r) { pick(r, 'why', (k) => { S.why = k; mark('why'); go('target'); }); },
+      on(r) { pick(r, 'why', (k) => { S.why = k; mark('why'); go(S.test ? 'target' : 'when'); }); },
     }),
     target: () => ({
       html: '<h1>Какой балл нужен?</h1><div class="ob-dial" id="obDial"></div><p class="ob-note ob-c">Потяни шкалу. Цель можно поменять в любой момент.</p>',
       foot: cta('obGo', 'Дальше') + '<button type="button" class="ob-link" id="obUnk">Пока не знаю</button>',
       on(r) {
         const d = BandDial.mount(r.querySelector('#obDial'), { value: S.target, onChange(v) { S.target = v; } });
-        const next = () => { store.set(); mark('target'); go('when'); };
+        const next = () => { store.set(); mark('target'); go(S.test ? 'when' : 'why'); };
         el.querySelector('#obGo').onclick = () => { S.target = d.value(); next(); };
         el.querySelector('#obUnk').onclick = () => { S.target = 6.5; next(); };
       },
@@ -185,7 +189,7 @@
     save: () => {
       const e = C.estimate(S.answers, S.read), up = S.target > e.band;
       return {
-        html: '<div class="ob-savetop">' + (up ? route(n1(e.band), n1(S.target), 'сейчас', 'цель') : pic('go')) + '<h1>' + (opt.wall ? 'Сохрани свой прогресс' : up ? 'Сохрани свой путь к ' + n1(S.target) : 'Сохрани свой план') + '</h1><p>После регистрации можно включить 7 дней Premium: бесплатно и без карты.</p></div>' +
+        html: '<div class="ob-savetop">' + (up ? route(n1(e.band), n1(S.target), 'сейчас', 'цель') : pic('go')) + '<h1>' + (opt.wall ? 'Сохрани свой прогресс' : up ? 'Сохрани свой путь к ' + n1(S.target) : 'Сохрани свой план') + '</h1><p>План, цель и ответы останутся с тобой. Это бесплатно.</p></div>' +
           '<div id="obYa"></div><button type="button" class="ob-cta" id="obByMail" hidden>Продолжить по почте</button>' +
           '<form id="obForm" novalidate hidden><input id="obMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" aria-label="Почта" placeholder="Твоя почта"><button class="ob-cta" type="submit">Начать учиться</button></form>' +
           '<label class="ob-cons"><input type="checkbox" id="obCons"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику</a></span></label><p class="ob-err ob-need" id="obNeed" role="alert" hidden>Поставь галочку, без неё аккаунт не создать.</p><p class="ob-err" id="obErr" role="alert"></p>',

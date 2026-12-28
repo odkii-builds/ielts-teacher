@@ -185,9 +185,16 @@ body:has(.auth) #pddemo{display:none}
 .ob[data-step=save] .ob-cons{margin:20px 0 0;align-items:center}
 .ob[data-step=save] .ob-need{margin:8px 0 0 36px}
 .ob[data-step=save] #obErr:empty{display:none}
-/* Первый экран с вопросом: ответы 2×2, чтобы всё влезло без прокрутки */
-.ob-first .ob-roll{font-size:clamp(76px,23vw,104px)!important;margin:0 0 12px -.05em!important}
-.ob-first h1{font-size:clamp(28px,8.4vw,38px);margin:0 0 10px}.ob-ask{font-size:18px;font-weight:600;margin:24px 0 12px}
-.ob-first .ob-opts{grid-template-columns:1fr 1fr}.ob-first .ob-opt{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;padding:14px;font-size:16px;line-height:1.25}
-@media(max-height:600px){.ob-first .ob-roll{display:none!important}.ob-ask{margin:16px 0 10px}}
 .ob-savetop h1+p{text-align:center;margin:10px 0 0}
+/* Первый экран: маршрут, один вопрос, четыре балла в ряд */
+.ob-first h1{font-size:clamp(30px,9vw,40px);margin:0 0 12px}.ob-hero.ob-first .ob-route{margin-bottom:30px}
+.ob-goals{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:28px}
+.ob-goals .ob-opt{justify-content:center;padding:0;min-height:64px;font-size:22px;font-variant-numeric:tabular-nums;transition:transform .16s cubic-bezier(.23,1,.32,1)}
+.ob-goals .ob-opt:active{transform:scale(.96)}.ob-other{width:100%;margin-top:8px}
+.ob-set .r2{animation:ob-pop .35s cubic-bezier(.23,1,.32,1)!important}
+.ob-reveal .ob-first h1{animation:ob-up .5s cubic-bezier(.23,1,.32,1) both}.ob-reveal .ob-first p{animation:ob-up .5s cubic-bezier(.23,1,.32,1) .08s both}
+.ob-reveal .ob-goals .ob-opt{animation:ob-up .45s cubic-bezier(.23,1,.32,1) .18s both}.ob-reveal .ob-goals .ob-opt:nth-child(2){animation-delay:.24s}.ob-reveal .ob-goals .ob-opt:nth-child(3){animation-delay:.3s}.ob-reveal .ob-goals .ob-opt:nth-child(4){animation-delay:.36s}
+.ob-reveal .ob-other{animation:ob-in .4s linear .5s both}
+@media(max-height:600px){.ob-first .ob-route{width:62%}.ob-goals{margin-top:18px}}
+@media(max-height:760px){.ob-first .ob-route{width:78%}.ob-hero.ob-first .ob-route{margin-bottom:20px}.ob-goals{margin-top:20px}.ob-hero.ob-first{padding:0}.ob-other{margin-top:4px}}
+@media(max-height:600px){.ob-hero.ob-first .ob-route{width:52%;margin-bottom:14px}.ob-goals{margin-top:14px}}

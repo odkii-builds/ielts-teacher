@@ -744,12 +744,12 @@ window.Paid = (function () {
     await fresh(true);
     if (!trialOk() || document.querySelector('.sheet, .ob')) return;
     LS('ielts_trial_hello', '1'); LS('ielts_trial_offer', String(Math.floor(Date.now() / DAY)));
-    ev('trial_view_placement'); trialScreen();
+    ev('trial_view_placement'); trialScreen(true);
   }
-  function trialScreen() {
+  function trialScreen(hello) { // hello: человек только что пришёл и слова Premium ещё не знает
     const now = Date.now(), D = 864e5;
     const steps = [['1', 'Сегодня', 'Открываются все тесты и разбор эссе (1 в день)', true], ['5', dayFmt(now + 4 * D), 'Напомним письмом, что пробный скоро закончится'], ['7', dayFmt(now + 7 * D), 'Premium выключится сам. Продлить можно, если понравится']];
-    H.openSheet('<div class="pd-tr"><span class="pd-tr-b">✦ Premium</span><h2>7 дней Premium бесплатно</h2><p class="pd-tr-s">Без карты. Ничего не спишется</p>' +
+    H.openSheet('<div class="pd-tr"><span class="pd-tr-b">✦ Premium</span><h2>' + (hello ? 'Открой всё на 7 дней бесплатно' : '7 дней Premium бесплатно') + '</h2><p class="pd-tr-s">' + (hello ? 'Premium: любой тест сразу, без недельного ожидания, и разбор эссе каждый день. Без карты, ничего не спишется' : 'Без карты. Ничего не спишется') + '</p>' +
       '<div class="pd-steps">' + steps.map(([n, t, d, on]) => '<div class="pd-step' + (on ? ' on' : '') + '"><i>' + n + '</i><div><b>' + esc(t) + '</b><span>' + esc(d) + '</span></div></div>').join('') + '</div>' +
       '<div class="stack"><button class="btn pd-shine" id="trgo"><b>Начать 7 дней бесплатно</b></button><button class="btn" id="trno">Не сейчас</button></div></div>', () => {
       document.getElementById('trno').onclick = () => H.closeSheet();
