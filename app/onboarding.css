@@ -185,3 +185,9 @@ body:has(.auth) #pddemo{display:none}
 .ob[data-step=save] .ob-cons{margin:20px 0 0;align-items:center}
 .ob[data-step=save] .ob-need{margin:8px 0 0 36px}
 .ob[data-step=save] #obErr:empty{display:none}
+/* Первый экран с вопросом: ответы 2×2, чтобы всё влезло без прокрутки */
+.ob-first .ob-roll{font-size:clamp(76px,23vw,104px)!important;margin:0 0 12px -.05em!important}
+.ob-first h1{font-size:clamp(28px,8.4vw,38px);margin:0 0 10px}.ob-ask{font-size:18px;font-weight:600;margin:24px 0 12px}
+.ob-first .ob-opts{grid-template-columns:1fr 1fr}.ob-first .ob-opt{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;padding:14px;font-size:16px;line-height:1.25}
+@media(max-height:600px){.ob-first .ob-roll{display:none!important}.ob-ask{margin:16px 0 10px}}
+.ob-savetop h1+p{text-align:center;margin:10px 0 0}

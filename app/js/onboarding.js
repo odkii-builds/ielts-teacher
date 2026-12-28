@@ -14,16 +14,13 @@
   const mark = (n) => window.Usage && Usage.funnel(n);
   const back = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
-  // Два первых экрана для проверки: a — цифры, b — маршрут. Человек видит один и тот же; в превью можно переключить
-  const LOOKS = { a: 'Цифры', b: 'Маршрут' };
   const preview = () => !!(window.Paid && Paid.preview);
-  let look = 'a';
-  function setLook(k) { look = LOOKS[k] ? k : 'a'; if (preview()) try { sessionStorage.setItem('ielts_ob_look', look); } catch (e) { /* ignore */ } }
   const line = (d) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   // Эмодзи над вопросом показывает о чём он. Рисует сам телефон: на iPhone это эмодзи Apple
   const EMO = { a1: '⚽', a2: '🏪', a3: '✈️', a4: '🎬', a5: '💼', b1: '🔑', b2: '🚌', b3: '📅', b4: '☔', c1: '📊', c2: '🤝', c3: '⚖️', c4: '🌍', d1: '💡', d2: '🔬', d3: '📝', d4: '🗺️', read: '🏛️', why: '🧳', when: '🗓️', go: '🚀', study: '🎓', work: '💼', home: '🏫', self: '✨' };
   const pic = (k, cls) => '<span class="' + (cls || 'ob-pic') + '" aria-hidden="true">' + EMO[k] + '</span>';
   const WHYI = { study: pic('study', 'ob-mini'), work: pic('work', 'ob-mini'), home: pic('home', 'ob-mini'), self: pic('self', 'ob-mini') };
+  const WHYS = [['study', 'Учёба за границей', WHYI.study], ['work', 'Работа или переезд', WHYI.work], ['home', 'Школа или вуз здесь', WHYI.home], ['self', 'Для себя', WHYI.self]];
   /* Маршрут от текущего балла к цели. Кривая одна и та же, это рисунок, а не прогноз по дням */
   const CURVE = 'M12 128 C 122 128 178 38 324 38';
   // Баллы стоят над точками, подписи под осью: линия их не пересекает. Кружок едет сам (animateMotion), размер любой
@@ -83,6 +80,7 @@
     if (S.step === 'q' && S.answers.length) { S.answers.pop(); store.set(); return draw(-1); }
     if (S.step === 'read') { S.answers.pop(); return go('q', -1); }
     if (S.step === 'report') { S.read = null; return go('read', -1); }
+    if (!S.test && S.step === 'target') return go('start', -1);
     const i = C.STEPS.indexOf(S.step); go(C.STEPS[Math.max(0, i - 1)], -1);
   }
   const pick = (root, attr, fn) => root.querySelectorAll('[data-' + attr + ']').forEach((b) => { b.onclick = () => { root.querySelectorAll('[data-' + attr + ']').forEach((x) => { x.classList.toggle('on', x === b); x.disabled = true; }); setTimeout(() => fn(b.dataset[attr]), REDUCE() ? 0 : 160); }; });
@@ -115,18 +113,20 @@
   }
 
   const SCREENS = {
+    // Первый экран сразу с вопросом: обещание сверху, ответ вместо кнопки «Узнать». Ответ считается шагом why
     start: () => ({
-      html: '<div class="ob-hero">' + (look === 'b' ? route('5.0', '7.0', 'пример', 'цель') : '<div class="ob-roll" id="obRoll"></div>') + '<h1>Сколько тебе до нужного балла IELTS?</h1><p>7 вопросов, около 2 минут. Без регистрации.</p></div>' + (preview() ? '<div class="ob-looks" role="group" aria-label="Вид, только в превью">' + Object.keys(LOOKS).map((k) => '<button type="button" data-look="' + k + '" aria-pressed="' + (k === look) + '">' + LOOKS[k] + '</button>').join('') + '</div>' : ''),
-      foot: cta('obGo', 'Узнать') + '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
+      html: '<div class="ob-hero ob-first"><div class="ob-roll" id="obRoll"></div><h1>Сколько тебе до нужного балла IELTS?</h1><p>7 вопросов, 2 минуты, без регистрации</p><h2 class="ob-ask">Зачем тебе IELTS?</h2>' + opts('why', WHYS, S.why) + '</div>',
+      foot: '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
       on(r) {
-        mark('start'); reveal(r);
-        el.querySelector('#obGo').onclick = () => go('why'); el.querySelector('#obHave').onclick = () => { mark('have'); H.login(); };
-        r.querySelectorAll('[data-look]').forEach((b) => { b.onclick = () => { setLook(b.dataset.look); draw(0); }; });
-        const box = r.querySelector('#obRoll'); if (box) rollTo(box, 5, 7, 1400, 350);
+        mark('start');
+        pick(r, 'why', (k) => { S.why = k; mark('why'); go('target'); });
+        el.querySelector('#obHave').onclick = () => { mark('have'); H.login(); };
+        rollTo(r.querySelector('#obRoll'), 5, 7, 1400, 350);
       },
     }),
+    // Отдельным экраном вопрос остаётся там, где знакомство начинается с теста
     why: () => ({
-      html: pic('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', [['study', 'Учёба за границей', WHYI.study], ['work', 'Работа или переезд', WHYI.work], ['home', 'Школа или вуз здесь', WHYI.home], ['self', 'Для себя', WHYI.self]], S.why),
+      html: pic('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', WHYS, S.why),
       on(r) { pick(r, 'why', (k) => { S.why = k; mark('why'); go('target'); }); },
     }),
     target: () => ({
@@ -185,7 +185,7 @@
     save: () => {
       const e = C.estimate(S.answers, S.read), up = S.target > e.band;
       return {
-        html: '<div class="ob-savetop">' + (up ? route(n1(e.band), n1(S.target), 'сейчас', 'цель') : pic('go')) + '<h1>' + (opt.wall ? 'Сохрани свой прогресс' : up ? 'Сохрани свой путь к ' + n1(S.target) : 'Сохрани свой план') + '</h1></div>' +
+        html: '<div class="ob-savetop">' + (up ? route(n1(e.band), n1(S.target), 'сейчас', 'цель') : pic('go')) + '<h1>' + (opt.wall ? 'Сохрани свой прогресс' : up ? 'Сохрани свой путь к ' + n1(S.target) : 'Сохрани свой план') + '</h1><p>После регистрации можно включить 7 дней Premium: бесплатно и без карты.</p></div>' +
           '<div id="obYa"></div><button type="button" class="ob-cta" id="obByMail" hidden>Продолжить по почте</button>' +
           '<form id="obForm" novalidate hidden><input id="obMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" aria-label="Почта" placeholder="Твоя почта"><button class="ob-cta" type="submit">Начать учиться</button></form>' +
           '<label class="ob-cons"><input type="checkbox" id="obCons"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику</a></span></label><p class="ob-err ob-need" id="obNeed" role="alert" hidden>Поставь галочку, без неё аккаунт не создать.</p><p class="ob-err" id="obErr" role="alert"></p>',
@@ -253,8 +253,7 @@
     el.querySelector('.ob-back').onclick = goBack;
     document.body.appendChild(el); document.body.classList.add('ob-on'); tint(true);
     el.dataset.look = document.body.dataset.look = 'c';
-    let k = (window.Usage && Usage.variant(preview() ? 'x' : Math.random)) || 'a';
-    if (preview()) { k = new URLSearchParams(location.search).get('look') || 'a'; try { k = sessionStorage.getItem('ielts_ob_look') || k; } catch (e) { /* ignore */ } } setLook(k);
+    if (window.Usage) Usage.variant(preview() ? 'x' : Math.random); // без варианта шаги знакомства не считаются
   }
   function close() { cancelAnimationFrame(raf); if (el) el.remove(); el = null; timers.forEach(clearTimeout); timers = []; document.body.classList.remove('ob-on'); tint(false); delete document.body.dataset.look; }
   window.Onboarding = {
