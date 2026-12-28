@@ -1913,6 +1913,7 @@
     if (u.id !== 'demo-preview' && !isGuest()) { Cloud.sendVisits().catch(() => console.warn('Не удалось учесть переход по ссылке')); Cloud.sendAnswers(P()).catch(() => { /* повторим при следующем входе */ }); }
     if ((adopted || isGuest()) && P() && !Cloud.hasDestination()) toCards(); else route();
     if (window.Paid && !isGuest()) Paid.resume(); // возврат с оплаты
+    if (adopted && !Cloud.hasDestination() && !Cloud.giftCode?.()) setTimeout(() => { if (user) Paid.welcomeTrial().catch(() => {}); }, 900);
   }
 
   let deferredInstall = null;

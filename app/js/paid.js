@@ -738,6 +738,14 @@ window.Paid = (function () {
     if (!H.onSheetClose || !trialOk()) return;
     H.onSheetClose(() => { const d = String(Math.floor(Date.now() / DAY)); if (LS('ielts_trial_offer') === d || !trialOk()) return; LS('ielts_trial_offer', d); ev('trial_view_' + from); trialScreen(); });
   }
+  // Первый день: сразу после регистрации с планом один раз предлагаем пробный. Поверх другого окна не лезем
+  async function welcomeTrial() {
+    if (LS('ielts_trial_hello')) return;
+    await fresh(true);
+    if (!trialOk() || document.querySelector('.sheet, .ob')) return;
+    LS('ielts_trial_hello', '1'); LS('ielts_trial_offer', String(Math.floor(Date.now() / DAY)));
+    ev('trial_view_placement'); trialScreen();
+  }
   function trialScreen() {
     const now = Date.now(), D = 864e5;
     const steps = [['1', 'Сегодня', 'Открываются все тесты и разбор эссе (1 в день)', true], ['5', dayFmt(now + 4 * D), 'Напомним письмом, что пробный скоро закончится'], ['7', dayFmt(now + 7 * D), 'Premium выключится сам. Продлить можно, если понравится']];
@@ -761,6 +769,7 @@ window.Paid = (function () {
     const tx = sec === 'LT', any = !tx && !/^[LRW]$/.test(sec || ''); sec = tx ? 'L' : any ? 'R' : sec; ev(tx ? 'prem_sheet_tx' : any ? 'prem_sheet_any' : 'prem_sheet_' + sec);
     await Promise.all([fresh(true), loadOffer()]);
     if (ent.prem) return premiumActive(sec);
+    const pk = srvNew() ? 'prem3' : 'prem'; // тот же срок, что будет выбран в окне оплаты
     const pts = tx ? [
       ['M5 5h14v14H5zM8 9h8m-8 4h5', 'Тексты всех записей', 'Читай, что сказано, ответы подсвечены'],
       ['M4 19h16M6 15v-4m6 4V5m6 10V8', 'Все тесты аудирования', 'Открыты сразу, без ожидания'],
@@ -772,8 +781,8 @@ window.Paid = (function () {
     ];
     H.openSheet('<div class="pd-prem-h"><span>✦ Premium</span><h2>' + esc(tx ? 'Читай, что звучит в записи' : any ? 'Все тесты и разборы — сразу' : PREM_HEAD[sec]) + '</h2><p class="mut">' + (tx ? 'Тексты записей и все тесты — с Premium.' : 'Бесплатно — один новый тест в неделю. С Premium открыто всё, плюс разборы эссе.') + '</p></div>' +
       '<div class="pd-card review-features">' + pts.map(([path, t, d]) => '<div class="pd-feat"><span class="review-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></span><div class="g"><b>' + t + '</b><span class="d">' + d + '</span></div></div>').join('') + '</div>' +
-      (nyPrice('prem') ? '<div class="pd-pr"><s>'+planOf('prem').base+' ₽</s> <b>'+price('prem')+' ₽</b> <i class="pd-tg">−30%</i></div>' : '') +
-      '<div class="stack"><button class="btn pd-shine" id="pmgo">' + cta('Открыть всё', price('prem') + ' ₽ / 30 дн') + '</button>' +
+      (nyPrice(pk) ? '<div class="pd-pr"><s>'+planOf(pk).base+' ₽</s> <b>'+price(pk)+' ₽</b> <i class="pd-tg">−30%</i></div>' : '') +
+      '<div class="stack"><button class="btn pd-shine" id="pmgo">' + cta('Открыть всё', price(pk) + (pk === 'prem3' ? ' ₽ / 3 мес' : ' ₽ / 30 дн')) + '</button>' +
       '<button class="btn" id="pmpk">Или пакет тестов</button>' + '</div><p class="pd-links"><button class="pd-link" id="pmno">Пока позанимаюсь бесплатно</button></p>', () => {
       document.getElementById('pmgo').onclick = () => { ev('prem_sheet_go'); paywall(undefined, sec); };
       document.getElementById('pmpk').onclick = () => { ev('prem_sheet_pack'); paywall('pack', sec); };
@@ -887,6 +896,8 @@ window.Paid = (function () {
       }
       ev('paywall_view');
     }
+    // Готовятся обычно 2–3 месяца, поэтому сразу выбран срок 3 месяца; 30 дней — в один тап
+    if (srvNew() && initial !== 'prem') sel = 'prem3';
     if (initial === 'one' || (CTX && !SHOPSEC && !initial) || capHit()) sel = 'one'; else if (hasClub() && offer().club_spots == null) sel = 'club';
     if (initial === 'club') {
       if (!hasClub() && !clubClosed()) return H.toast(offer().club_spots >= 30 ? 'Все места в новом потоке заняты' : 'Набор пока закрыт');
@@ -1195,6 +1206,7 @@ window.Paid = (function () {
       return { trial: false, label: Number.isFinite(end.getTime()) ? 'до ' + end.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : 'Активен' };
     },
     tgOpen,
+    welcomeTrial,
     openTrial(from) { ev('trial_view_' + (from || 'other')); trialScreen(); },
     openPremium(sec) { return premium(sec || ''); },
         wowBind() { const b = document.getElementById('pdwow'); if (b) b.onclick = () => { ev('wow_click'); if (trialOk()) trialScreen(); else premium(b.dataset.sec); }; },
