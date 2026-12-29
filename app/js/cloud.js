@@ -239,6 +239,10 @@ window.Cloud = (function () {
   };
 })();
 const comebackSource = new URLSearchParams(location.search).get('src');
+// Кнопки PDF-плана (?src=pdf_...): обезличенный счётчик нажатий, работает и без входа
+if (/^pdf_[a-z0-9_]{1,20}$/.test(comebackSource)) {
+  window.Cloud.track([{ k: 'p', n: comebackSource }]).catch(() => console.warn('Не удалось учесть переход из плана'));
+}
 if (/^mail_back_[abc]$/.test(comebackSource)) {
   window.Cloud.ev(comebackSource).catch(() => console.warn('Не удалось учесть переход из письма'));
 }
