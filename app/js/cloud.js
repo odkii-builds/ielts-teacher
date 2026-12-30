@@ -193,6 +193,7 @@ window.Cloud = (function () {
     // Права и баланс ИИ-проверок — всегда с сервера (источник истины)
     async me() { return (await call('me', { token: tok() })).ent; },
     // Расширенный разбор эссе (сервер: проверка прав, списание, Groq, возврат при ошибке)
+    async reviewPrompt() { return call('review_prompt', { token: tok() }); },
     async review(p) { return call('review', Object.assign({ token: tok() }, p)); },
     // Покупки: предложение и цены с сервера, проверка промокода, заказ (возвращает ссылку на оплату), мои покупки, счётчики воронки
     async offer(code) { return call('offer', { token: tok(), code: code || undefined }); },

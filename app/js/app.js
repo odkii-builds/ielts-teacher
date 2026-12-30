@@ -135,6 +135,47 @@
     if (mount) mount(r.querySelector('.sbody'));
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+  // ---------- Оценка приложения: через пару секунд после теста, эссе или карточек. Сервер решает, можно ли показать: не чаще раза в 14 дней, всего дважды, после оценки никогда ----------
+  const ASK = 'ielts_review_ask';
+  let askTimer = 0;
+  function askReview(wait) {
+    clearTimeout(askTimer);
+    if (!user || isGuest() || user.id === 'demo-preview') return;
+    const owner = user.id, place = location.hash;
+    const free = () => user && user.id === owner && location.hash === place && !document.body.classList.contains('lock') && !document.body.classList.contains('drilling') && document.visibilityState === 'visible';
+    const later = () => { try { localStorage.setItem(ASK, owner + '|' + (Date.now() + 864e5)); } catch (e) { /* ignore */ } };
+    try { const [who, till] = (localStorage.getItem(ASK) || '').split('|'); if (who === owner && Number(till) > Date.now()) return; } catch (e) { /* ignore */ }
+    askTimer = setTimeout(async () => {
+      if (!free()) return;
+      try { const { show } = await Cloud.reviewPrompt(); later(); if (show && free()) reviewSheet(owner); } catch (e) { /* нет связи: спросим в другой раз */ }
+    }, wait);
+  }
+  function reviewSheet(owner) {
+    openSheet('<div class="rate"><h2 id="rtq">Как тебе приложение?</h2><p class="mut" id="rts">Буду благодарен за честную оценку. Ваня</p><div class="rate-stars" role="radiogroup" aria-labelledby="rtq">' +
+      [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" aria-checked="false" data-star="' + n + '" aria-label="' + n + ' из 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></button>').join('') +
+      '</div><form id="rtf" hidden><textarea id="rtt" maxlength="500" rows="3" aria-labelledby="rtq"></textarea><button class="btn p" type="submit">Отправить</button></form><p class="rate-err" id="rte" role="alert"></p><button class="link" type="button" id="rtx">Не сейчас</button></div>', (root) => {
+      const $r = (q) => root.querySelector(q), form = $r('#rtf'), btn = form.querySelector('button');
+      let stars = 0, queue = Promise.resolve(), counted = false;
+      // Оценка сохраняется сразу после нажатия на звезду, комментарий по желанию; запросы идут по очереди, последний главный
+      const send = (n, text) => (queue = queue.catch(() => {}).then(() => { if (!user || user.id !== owner) throw new Error('Войди в аккаунт ещё раз'); return Cloud.review({ kind: 'app_feedback', stars: n, text }); }).then(() => { if (!counted) { counted = true; Cloud.ev('review_sent').catch(() => {}); } }));
+      const fail = (e) => { $r('#rte').textContent = (e && e.message) || 'Не получилось отправить. Попробуй ещё раз.'; };
+      root.querySelectorAll('[data-star]').forEach((b) => { b.onclick = () => {
+        stars = +b.dataset.star; $r('#rte').textContent = '';
+        root.querySelectorAll('[data-star]').forEach((x) => { x.classList.toggle('on', +x.dataset.star <= stars); x.setAttribute('aria-checked', +x.dataset.star === stars); });
+        $r('#rtq').textContent = stars > 3 ? 'Спасибо! 🤗' : 'Спасибо за честность';
+        $r('#rts').textContent = stars > 3 ? 'Что нравится больше всего?' : 'Что мне исправить в первую очередь?';
+        $r('#rtt').placeholder = 'По желанию'; form.hidden = false; $r('#rtx').textContent = 'Без комментария';
+        send(stars, $r('#rtt').value).catch(fail);
+      }; });
+      form.onsubmit = async (e) => {
+        e.preventDefault(); if (btn.disabled) return; btn.disabled = true; $r('#rte').textContent = '';
+        try { await send(stars, $r('#rtt').value); if (form.isConnected) { closeSheet(); toast('Спасибо за отзыв'); } } catch (x) { fail(x); btn.disabled = false; }
+      };
+      $r('#rtx').onclick = () => closeSheet();
+    });
+    Cloud.ev('review_show').catch(() => {});
+  }
   // Платные функции (в проде выключены до решения владельца). Отсюда paid.js получает доступ к профилю: цель, дата экзамена, журнал ошибок, карточки, сохранённые разборы.
   if (window.Paid) Paid.init({ openSheet, closeSheet, onSheetClose, toast, esc, userId: () => user && user.id, userEmail: () => user && user.email,
     target: () => { const q = P(); return q && q.target ? q.target.overall : 7; },
@@ -391,7 +432,7 @@
         if (done[id]) delete done[id]; else done[id] = true;
         row.classList.toggle('done', !!done[id]); row.querySelector('.cb').setAttribute('aria-pressed', !!done[id]);
         const s = sum(); $('#sdn').textContent = s.dn + ' из ' + d.total + ' мин'; $('#spc').textContent = s.pct + '%'; $('#sbar').style.width = s.pct + '%';
-        if (done[id] && s.dn >= d.total) toast('День закрыт');
+        if (done[id] && s.dn >= d.total) { toast('День закрыт'); askReview(2500); }
         save();
       };
       row.querySelector('.tbody').onclick = () => { if (row.querySelector('.more')) row.classList.toggle('open'); };
@@ -598,7 +639,10 @@
   const RATES = [['0', 'Снова'], ['1', 'Трудно'], ['2', 'Хорошо'], ['3', 'Легко']];
   const rateRow = () => '<div class="grid4" style="margin-top:14px">' + RATES.map(([q, n]) => '<button class="btn' + (q === '2' ? ' p' : '') + '" style="padding:0" data-q="' + q + '">' + n + '</button>').join('') + '</div>';
 
+  // Выучил всю текущую порцию слов: карточки «закрыты», дальше подгрузятся новые
+  const batchClosed = (p, was) => { if (!was && !inWork(p)) askReview(900); };
   function applyRate(p, c, q) {
+    const was = !!c.mastered;
     c.rv = (c.rv || 0) + 1;
     const t0 = today();
     if (!c.seen) takeNew(p);
@@ -614,7 +658,7 @@
     }
     if (p.firstDay !== t0) { p.firstDay = t0; p.firstN = 0; }
     p.firstN += 1; if (p.firstN === 5) window.Usage?.funnel('task');
-    sess.counter += 1; sess.last = c.id; save(); cst.cur = null; refill(p);
+    sess.counter += 1; sess.last = c.id; save(); cst.cur = null; if (c.mastered) batchClosed(p, was); refill(p);
     if (isGuest() && p.firstCard) { delete p.firstCard; save(); window.Usage?.funnel('first'); return showOnboarding({ step: 'save', wall: true }); }
     drawCards();
   }
@@ -625,6 +669,7 @@
       $$('#gf button').forEach((b) => { b.onclick = () => { p.cgrp = b.dataset.g; sess = null; cst.cur = null; save(); ensureSess(p); refill(p); drawCards(); }; });
       $('#cdrill').onclick = () => { cst.tab = 'drill'; cst.dr = null; cst.dmode = null; viewCards(); };
       $('#cmore').onclick = () => { p.newToday.extra = (p.newToday.extra || 0) + 10; save(); sess = null; ensureSess(p); refill(p); drawCards(); };
+      if (sess && sess.counter > 0) askReview(2000);
       return;
     }
     const c = p.cards.find((x) => x.id === id);
@@ -668,7 +713,7 @@
       ltCheck(s).then((ms) => { if (cst.mine === s && cst.step === 'a') { const own = (cst.res.issues || []).filter((x) => !(ms || []).some((m) => m.offset < x.offset + x.length && x.offset < m.offset + m.length)); cst.lt = ms === null && !own.length ? null : (ms || []).concat(own); drawLearn(); } });
     };
     const fb = $('#favb'); if (fb) fb.onclick = () => { c.fav = !c.fav; if (!c.fav) delete c.fav; save(); fb.textContent = c.fav ? '★' : '☆'; fb.setAttribute('aria-pressed', c.fav ? 'true' : 'false'); toast(c.fav ? 'Добавлено в избранное' : 'Убрано из избранного'); };
-    const m = $('#mst'); if (m) m.onclick = () => { if (!c.seen) takeNew(p); E.master(c, today()); sess.last = c.id; save(); cst.cur = null; toast('Выучено — повторю через 3 дня'); refill(p); drawCards(); };
+    const m = $('#mst'); if (m) m.onclick = () => { if (!c.seen) takeNew(p); E.master(c, today()); sess.last = c.id; save(); cst.cur = null; toast('Выучено — повторю через 3 дня'); batchClosed(p, false); refill(p); drawCards(); };
   }
   const grpBar = (p) => '<div class="chips" id="gf" style="margin:0 -18px 12px">' + [['main', 'Основное'], ...E.GROUPS, ['all', 'Все']].map(([k, n]) => '<button data-g="' + k + '" class="' + (k === grpOf(p) ? 'on' : '') + '">' + esc(n) + '</button>').join('') + '</div>';
   // ---------- Закрепление: мини-задания ----------
@@ -693,7 +738,7 @@
         d.done = true;
         if (d.q.some(item => item.type === 'recall')) window.Paid?.ev('drill_recall_done');
         const t0 = today(); d.ids.forEach((id) => { const c = p.cards.find((x) => x.id === id); if (!c) return; c.fs = c.fs || t0; c.ls = t0; c.lv = d.bad[id] ? Math.max(0, (c.lv || 0) - 1) : Math.min(5, (c.lv || 0) + 1);
-          if (cst.dmode === 'rev' && !d.bad[id] && !c.mastered) E.master(c, t0); }); save(); }
+          if (cst.dmode === 'rev' && !d.bad[id] && !c.mastered) E.master(c, t0); }); save(); askReview(2000); }
       const weak = d.ids.filter((id) => d.bad[id]).map((id) => p.cards.find((x) => x.id === id)).filter(Boolean);
       body.innerHTML = '<div class="card enter" style="text-align:center;padding:22px 16px"><div class="big">' + (weak.length ? '👍' : '🎉') + '</div><div style="font-weight:600;margin:6px 0">Верно с первого раза: ' + (d.ids.length - weak.length) + ' из ' + d.ids.length + '</div>' +
         (weak.length ? '<div class="mut" style="margin:6px 0 4px">Эти слова ещё стоит повторить:</div><div class="stack" style="text-align:left">' + weak.map((c) => '<div class="card" style="padding:10px 12px"><b>' + esc(c.t) + '</b> — ' + esc(c.ru) + '</div>').join('') + '</div>' : '<div class="mut">Уровень слов повышен.</div>') +
@@ -1101,7 +1146,7 @@
         ltCheck(text).then((ms) => { const b = $('#ltb'); if (b) b.innerHTML = ltHtml(text, ms); });
         $('#wcp').onclick = () => { copyText(buildPrompt(k, q, text)); };
         if (window.Paid) Paid.bind({ kind: k, question: q, text, wid: id });
-        $('#wsv').onclick = () => { window.Usage?.done(id); p.writes.push({ id, date: today(), words: a.words, text: text.slice(0, 6000) }); save(); closeSheet(); toast('Попытка сохранена'); };
+        $('#wsv').onclick = () => { window.Usage?.done(id); p.writes.push({ id, date: today(), words: a.words, text: text.slice(0, 6000) }); save(); closeSheet(); toast('Попытка сохранена'); askReview(2500); };
         $('#wsc').onclick = () => importSheet(p, k, id);
       });
     };
@@ -1320,7 +1365,7 @@
     const sub = $('#rsub'); if (sub) sub.onclick = () => {
       const un = items.filter((it) => !String(ans[it.n] || '').trim()).length;
       const fin = () => { window.Usage?.done(id); RS.done = true; const raw = items.filter(ok).length; const scaled = Math.round(raw / items.length * 40); let types; try { types = typeof ReadingReview !== 'undefined' ? ReadingReview.breakdown(t, ans, E.checkAnswer) : undefined; } catch (e) { types = undefined; }
-        p.reads.push({ id, rev: ReadingReview.revision(t) || undefined, types, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); requestAnimationFrame(() => { const ring = document.querySelector('.rring'); if (ring) ring.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo(0, 0); }); };
+        p.reads.push({ id, rev: ReadingReview.revision(t) || undefined, types, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: E.rawToBand(p.module === 'general' ? 'reading_general' : 'reading_academic', scaled) }); save(); RS.painted = false; viewRead(id); requestAnimationFrame(() => { const ring = document.querySelector('.rring'); if (ring) ring.scrollIntoView({ block: 'center', behavior: 'smooth' }); else window.scrollTo(0, 0); }); askReview(6000); };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
     const again = () => { RS.ans = {}; RS.done = false; RS.painted = false; viewRead(id); window.scrollTo(0, 0); };
@@ -1483,7 +1528,7 @@
       const fin = () => {
         stopSpeech(); LS.done = true; const raw = items.filter(ok).length;
         p.listens.push({ id: key, date: today(), raw, total: items.length, ans: Object.assign({}, ans), band: pn ? null : E.rawToBand('listening', raw) });
-        window.Usage?.done(id); save(); LS.painted = false; viewListen(id, pn); window.scrollTo(0, 0);
+        window.Usage?.done(id); save(); LS.painted = false; viewListen(id, pn); window.scrollTo(0, 0); askReview(6000);
       };
       if (un) confirmSheet('Без ответа: ' + un + '. Сдать всё равно?', 'Сдать', fin); else fin();
     };
