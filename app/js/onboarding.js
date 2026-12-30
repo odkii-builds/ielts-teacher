@@ -190,9 +190,9 @@
       const e = C.estimate(S.answers, S.read), up = S.target > e.band;
       return {
         html: '<div class="ob-savetop">' + (up ? route(n1(e.band), n1(S.target), 'сейчас', 'цель') : pic('go')) + '<h1>' + (opt.wall ? 'Сохрани свой прогресс' : up ? 'Сохрани свой путь к ' + n1(S.target) : 'Сохрани свой план') + '</h1><p>План, цель и ответы останутся с тобой. Это бесплатно.</p></div>' +
-          '<div id="obYa"></div><button type="button" class="ob-cta" id="obByMail" hidden>Продолжить по почте</button>' +
+          '<label class="ob-cons"><input type="checkbox" id="obCons"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику</a></span></label><p class="ob-err ob-need" id="obNeed" role="alert" hidden>Поставь галочку, без неё аккаунт не создать.</p><div id="obYa"></div><button type="button" class="ob-cta" id="obByMail" hidden>Продолжить по почте</button>' +
           '<form id="obForm" novalidate hidden><input id="obMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" aria-label="Почта" placeholder="Твоя почта"><button class="ob-cta" type="submit">Начать учиться</button></form>' +
-          '<label class="ob-cons"><input type="checkbox" id="obCons"><span>Даю согласие на <a href="https://pay.odkii-builds.ru/#consent" target="_blank" rel="noopener">обработку данных</a> и принимаю <a href="https://pay.odkii-builds.ru/#policy" target="_blank" rel="noopener">политику</a></span></label><p class="ob-err ob-need" id="obNeed" role="alert" hidden>Поставь галочку, без неё аккаунт не создать.</p><p class="ob-err" id="obErr" role="alert"></p>',
+          '<p class="ob-err" id="obErr" role="alert"></p>',
         foot: '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
         on(r) { mark('save'); save(r); },
       };

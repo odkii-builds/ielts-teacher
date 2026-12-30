@@ -198,3 +198,7 @@ body:has(.auth) #pddemo{display:none}
 @media(max-height:600px){.ob-goals{margin-top:18px}}
 @media(max-height:760px){.ob-hero.ob-first .ob-route{margin-bottom:16px}.ob-goals{margin-top:16px}.ob-hero.ob-first{padding:0}.ob-first .ob-route .top{padding-top:22px}.ob-other{margin-top:4px}}
 @media(max-height:600px){.ob-hero.ob-first .ob-route{margin-bottom:8px}.ob-first .ob-route .top{padding-top:14px}.ob-first .ob-route .cap{display:none}.ob-first .ob-route b{font-size:28px}.ob-first h1{font-size:26px}.ob-first p{font-size:15px;margin:0}.ob-goals{margin-top:12px}.ob-goals .ob-opt{min-height:54px}}
+
+/* Невысокий телефон: «Подтянуть» на экране отчёта не должно уходить под кнопку */
+@media(max-height:720px){.ob[data-step=report] .ob-roll{font-size:76px;margin-bottom:2px}.ob[data-step=report] .ob-route{margin-bottom:8px}.ob[data-step=report] .ob-route .top{padding-top:8px}.ob[data-step=report] .ob-route .cap{margin-top:4px}.ob[data-step=report] h1.ob-lead{margin-bottom:6px;font-size:20px}.ob[data-step=report] .ob-gaptext{font-size:17px}.ob[data-step=report] .ob-facts div{padding:8px 0;gap:6px 16px}}
+.ob[data-step=save] .ob-cons{margin:0 0 14px}
