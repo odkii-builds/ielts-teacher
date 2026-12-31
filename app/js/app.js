@@ -136,6 +136,28 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
+  // ---------- Итоги года ----------
+  // С 1 января берём первый снимок, чтобы новые занятия не попадали в прошлый год
+  function recapData() {
+    const p = P(); if (!window.Recap || !p || !user || isGuest() || !Recap.open(today())) return null;
+    p.recap = p.recap || {};
+    if (p.recap.d) return p.recap.d;
+    const d = Recap.build(p); if (!Recap.enough(d)) return null;
+    if (today() > Recap.YEAR + '-12-31') { p.recap.d = d; save(); }
+    return d;
+  }
+  function openRecap() {
+    const d = recapData(), p = P(); if (!d) { toast('Для итогов пока мало занятий'); return false; }
+    if (!p.recap.seen) { p.recap.seen = Recap.YEAR; save(); }
+    const ny = window.Paid && Paid.nyOffer && Paid.nyOffer();
+    Recap.show(d, { toast, ev: (k) => Cloud.ev(k).catch(() => {}), offer: ny ? { text: 'Premium со скидкой ' + (Number(ny.pct) || 30) + '%', go: () => setTimeout(() => Paid.openPremium(''), 60) } : null });
+    return true;
+  }
+  // Сами открываем один раз, только на «Сегодня» и если экран свободен
+  function autoRecap() {
+    setTimeout(() => { const p = P(); if (!user || !p || !/^#?(today)?$/.test(location.hash) || document.body.classList.contains('lock') || (p.recap && p.recap.seen) || !recapData()) return; openRecap(); }, 1300);
+  }
+
   // ---------- Оценка приложения: через пару секунд после теста, эссе или карточек. Сервер решает, можно ли показать: не чаще раза в 14 дней, всего дважды, после оценки никогда ----------
   const ASK = 'ielts_review_ask';
   let askTimer = 0;
@@ -411,7 +433,7 @@
     const sub = esc(fmtD(date, { day: 'numeric', month: 'long' })) + '<br>Этап: ' + esc(d.phaseName);
     const nav = '<button class="ib" id="dprev" aria-label="Вчера">' + ico('left') + '</button><button class="ib" id="dnext" aria-label="Завтра">' + ico('right') + '</button>';
     let h = head(isToday ? 'Сегодня' : fmtD(date), sub, nav).replace('<div><h1>', '<div class="hl"><img class="logo" src="img/logo.png?v=2" alt="" width="40" height="40"><div><h1>').replace('</div><div class="acts">', '</div></div><div class="acts">');
-    h += '<div class="sum"><span id="sdn">' + s0.dn + ' из ' + d.total + ' мин</span><span id="spc">' + s0.pct + '%</span></div><div class="bar" style="margin-bottom:16px"><i id="sbar" style="width:' + s0.pct + '%"></i></div>' + (window.Paid ? '<div id="todayBanner">' + Paid.banner('today') + '</div>' : '');
+    h += '<div class="sum"><span id="sdn">' + s0.dn + ' из ' + d.total + ' мин</span><span id="spc">' + s0.pct + '%</span></div><div class="bar" style="margin-bottom:16px"><i id="sbar" style="width:' + s0.pct + '%"></i></div>' + (isToday && recapData() ? Recap.banner() : '') + (window.Paid ? '<div id="todayBanner">' + Paid.banner('today') + '</div>' : '');
     const fdue = isToday ? E.errDue(p.errors, today()).length : 0;
     if (isToday) h += studyRow();
     if (isToday) h += progressCard(p);
@@ -423,7 +445,7 @@
     if (isToday) h += '<div class="tools">' + (fdue ? '<a class="tl" href="#fix"><span class="ti ti-f">' + ico('errors') + '</span><span class="grow"><b>Исправь свои ошибки</b><span class="mut">Повтор фраз из твоих эссе</span></span><span class="tb">' + fdue + '</span>' + ico('chev', 'chev') + '</a>' : '') +
       '<button class="tl" data-ai="1"><span class="ti ti-a">' + ico('plus') + '</span><span class="grow"><b>Загрузить отчёт ИИ</b><span class="mut">Вставь ответ проверяющего — баллы сохранятся</span></span>' + ico('chev', 'chev') + '</button></div>';
     h += '<div style="text-align:center;margin-top:8px"><button class="link" data-gl="1">Что значат слова и буквы?</button></div>';
-    paint(h); if (window.Paid) Paid.bindBanner(); if (isToday) window.Paid?.nyBanner?.($('#todayBanner')); if (isToday) initStudy();
+    paint(h); if ($('#rcban')) $('#rcban').onclick = openRecap; if (window.Paid) Paid.bindBanner(); if (isToday) window.Paid?.nyBanner?.($('#todayBanner')); if (isToday) initStudy();
     $('#dprev').onclick = () => { viewDate = E.addDays(date, -1); route(); };
     $('#dnext').onclick = () => { const n = E.addDays(date, 1); viewDate = n === today() ? null : n; route(); };
     $$('.task').forEach((row) => {
@@ -1711,7 +1733,7 @@
   // На этом устройстве уже входили: показываем обычный вход, а не знакомство
   const knownDevice = () => { try { return Object.keys(localStorage).some((k) => /^ielts_v2_[0-9a-f-]{16,}$/i.test(k)); } catch (e) { return false; } };
   // Ссылка на раздел с нового телефона: сначала знакомство и регистрация, потом сам раздел
-  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'review', 'cards'].includes(Cloud.destination());
+  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'review', 'cards', 'recap'].includes(Cloud.destination());
   const wantOnboarding = () => !!window.Onboarding && !skipOb && (!Cloud.hasDestination() || toSection()) && (obForce || !knownDevice());
   function showOnboarding(o) {
     $('#tabs').hidden = true; closeSheet(true); stopSpeech();
@@ -1906,6 +1928,11 @@
       viewToday();
       return setTimeout(() => (window.Next && Next.clubSheet ? Next.clubSheet() : Paid.openClub()), 300);
     }
+    if (tab === 'recap') {
+      history.replaceState(history.state, '', location.pathname + location.search + '#today');
+      renderTabs('today'); viewToday(); if (P()) setTimeout(openRecap, 300);
+      return;
+    }
     if ((tab === 'gift' || tab === 'gifts') && window.Gift && Paid.enabled) {
       history.replaceState(history.state, '', location.pathname + location.search + '#today');
       renderTabs('today');
@@ -1959,6 +1986,7 @@
     if ((adopted || isGuest()) && P() && !Cloud.hasDestination()) toCards(); else route();
     if (window.Paid && !isGuest()) Paid.resume(); // возврат с оплаты
     if (adopted && !Cloud.hasDestination() && !Cloud.giftCode?.()) setTimeout(() => { if (user) Paid.welcomeTrial().catch(() => {}); }, 900);
+    if (!adopted && !Cloud.hasDestination()) autoRecap();
   }
 
   let deferredInstall = null;

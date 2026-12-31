@@ -1207,6 +1207,7 @@ window.Paid = (function () {
     },
     tgOpen,
     welcomeTrial,
+    nyOffer: () => nyNow(),
     openTrial(from) { ev('trial_view_' + (from || 'other')); trialScreen(); },
     openPremium(sec) { return premium(sec || ''); },
         wowBind() { const b = document.getElementById('pdwow'); if (b) b.onclick = () => { ev('wow_click'); if (trialOk()) trialScreen(); else premium(b.dataset.sec); }; },
