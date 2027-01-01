@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Сторис">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>Сторис</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0b0b0d;color:#fff;font:16px/1.35 Inter,system-ui;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+button,label.b{font:600 16px Inter,system-ui;border:0;border-radius:14px;padding:14px;background:#222;color:#fff;width:100%;display:block;text-align:center}
+.p{background:#0048ff!important}.row{display:flex;gap:8px;margin:10px 0}h1{font-size:20px;margin:12px 0}
+#tabs .on{background:#fff;color:#000}#frames{display:grid;grid-template-columns:1fr 1fr;gap:10px}#frames img{width:100%;border-radius:12px}
+#cam{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:5}#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#box{position:relative;aspect-ratio:9/16;height:100%;max-width:100%;overflow:hidden}#box video,#box svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+video.m{transform:scaleX(-1)}#hint{position:absolute;top:10px;left:10px;right:10px;text-align:center;font-weight:600;text-shadow:0 1px 6px #000;z-index:2}
+#cam .row{padding:0 12px}small{color:#999}input[type=text]{width:100%;padding:14px;border-radius:14px;border:0;background:#222;color:#fff;font:16px Inter}
+</style>
+<div class="row" id="tabs"><button data-s="morning">Утро</button><button data-s="evening">Вечер</button></div>
+<h1 id="idea">…</h1><small id="status"></small>
+<div class="row"><button class="p" id="open">📸 Открыть камеру</button></div>
+<div class="row"><label class="b">Взять из галереи<input type="file" id="file" accept="image/*" multiple hidden></label></div>
+<div id="frames"></div>
+<div class="row"><button class="p" id="share">Поделиться всеми</button></div>
+<div class="row"><button id="link">Скопировать ссылку для стикера</button></div>
+<div class="row"><input type="text" id="note" placeholder="Мысль для завтрашних сторис"><button id="send" style="width:auto">➤</button></div>
+<div id="cam"><div id="stage"><div id="box"><video playsinline muted autoplay></video><svg id="sil" viewBox="0 0 90 160"></svg><div id="hint"></div></div></div>
+<div class="row"><button id="close">Закрыть</button><button class="p" id="snap">Снять</button><button id="flip">🔄</button></div></div>
+<script src="app.js"></script></html>
