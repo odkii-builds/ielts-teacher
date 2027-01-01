@@ -39,10 +39,11 @@ function calm(c,r){const d=c.getImageData(r.x,r.y,r.w,r.h).data,L=[];for(let i=0
    Возвращает {canvas, problems}: кадр с problems не отдаём. */
 async function frame(f,{img,busy=[],n=0,facts,screens}){await fonts();const P=Check.plates(f,facts);await emojis(P.join(''));
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true}),bad=[];cover(c,img,0,0,W,H);
+ const over=r=>busy.reduce((n,b)=>n+(b.k==='hand'?1:4)*Math.max(0,Math.min(r.x+r.w,b.x+b.w)-Math.max(r.x,b.x))*Math.max(0,Math.min(r.y+r.h,b.y+b.h)-Math.max(r.y,b.y)),0),soft=[];
  const free=r=>!busy.some(b=>hit(r,b))&&r.x>=0&&r.y>=TOP&&r.x+r.w<=W&&r.y+r.h<=BOT,accent=SECTION[f.section]||BLUE,o=f.dark?{bg:'#000',fg:'#fff',accent}:{accent};
  const pic=f.memeImg||(f.screen&&await shot(f.screen,screens));
  // план кадра сверху вниз; если не влезает над лицом, берём кегль и зазоры меньше
- let L=null;const ceil=Math.min(BOT,...busy.filter(b=>b.y>TOP).map(b=>b.y)),top=f.price||pic?TOP+10:TOP+30,px0=54,tries=[];
+ let L=null,best=null;const ceil=Math.min(BOT,...busy.filter(b=>b.y>TOP).map(b=>b.y)),top=f.price||pic?TOP+10:TOP+30,px0=54,tries=[];
  for(const arrow of f.line==='down'?[170,130,100,0]:[0])for(const k of [1,.9,.82])tries.push({k,arrow,y0:top});
  if(!pic){const low=[];for(let y=top+60;y<BOT-60;y+=40)low.push(y);for(const k of [1,.9,.82]){if(f.sticker)for(const s of low)tries.push({k,arrow:0,y0:top,stickY:s});for(const y0 of low)tries.push({k,arrow:0,y0})}}
  for(const {k,arrow,y0,stickY} of tries){const r={t:[],moved:!!stickY||y0!==top,noArrow:f.line==='down'&&!arrow};let y=y0;
@@ -54,20 +55,21 @@ async function frame(f,{img,busy=[],n=0,facts,screens}){await fonts();const P=Ch
    if(arrow){r.arrow={x:485,y:y+28,w:110,h:arrow};y+=28+arrow}
    if(f.sticker&&!/под текстом/.test(f.sticker)||f.line==='down'){r.stick={x:240,y:stickY||y+(arrow?34:44),w:600,h:130};if(stickY&&stickY<y+30)continue}
    const boxes=[...r.t.map(t=>({x:t.x-t.m.w/2,y:t.y,w:t.m.w,h:t.m.h})),r.oval,r.arrow,r.stick].filter(Boolean);
-   if(r.w<=W-2*SIDE&&boxes.every(free)){L=r;break}}
- if(!L){bad.push('лицо слишком близко, текст поставить некуда. Отодвинь телефон и опусти лицо ниже');return {canvas:cv,problems:bad}}
+   if(r.w>W-2*SIDE||boxes.some(b=>b.y+b.h>BOT))continue;if(boxes.every(free)){L=r;break}const cost=boxes.reduce((n,b)=>n+over(b),0);if(!best||cost<best.cost)best={r,cost}}
+ if(!L&&best){L=best.r;soft.push('текст задевает лицо')}
+ if(!L){bad.push('текст слишком длинный, сократи его кнопкой «Т»');return {canvas:cv,problems:bad,soft}}
  if(pic){ // картинка целиком, крупно, с наклоном 3–6°; мем ровно
-  const sp=f.line==='arc'?210:56,y0=L.end+sp,deg=f.memeImg?0:(n%2?1:-1)*4,rad=Math.abs(deg)*Math.PI/180,av=ceil-34-y0,ratio=pic.height/pic.width;
+  const sp=f.line==='arc'?210:56,y0=L.end+sp,deg=f.memeImg?0:(n%2?1:-1)*4,rad=Math.abs(deg)*Math.PI/180,av=(ceil>y0?ceil:BOT)-34-y0,ratio=pic.height/pic.width;
   let w=Math.min(800,(W-90)/(Math.cos(rad)+ratio*Math.sin(rad))),h=w*ratio,hh=()=>h*Math.cos(rad)+w*Math.sin(rad);if(hh()>av){const q=av/hh();w*=q;h*=q}
-  if(w<430)bad.push('скриншоту мало места: нужно фото спокойной стены без лица');
-  else{const flip=n%2===1,cx=f.line==='arc'&&!f.memeImg?540+(flip?-1:1)*Math.max(0,Math.min(40,(W-60-w*1.04)/2)):540,bh=hh(),cy=y0+bh/2+Math.max(0,Math.min(60,(av-bh)/3));
+  if(w<430){w=560;h=w*ratio;if(hh()>BOT-y0){const q=(BOT-y0)/hh();w*=q;h*=q}soft.push('скриншот задевает лицо')}
+  {const flip=n%2===1,cx=f.line==='arc'&&!f.memeImg?540+(flip?-1:1)*Math.max(0,Math.min(40,(W-60-w*1.04)/2)):540,bh=hh(),cy=y0+bh/2+Math.max(0,Math.min(60,(av-bh)/3));
    c.save();c.translate(cx,cy);c.rotate(deg*Math.PI/180);c.beginPath();c.roundRect(-w/2,-h/2,w,h,36);c.clip();c.drawImage(pic,-w/2,-h/2,w,h);c.restore();
    if(f.line==='arc'){const top=x=>cy-h/2*Math.cos(rad)+(x-cx)*Math.tan(deg*Math.PI/180),aw=400,tip=flip?cx-w*.16:cx+w*.16,ty=top(tip)-38,ah=Math.min(185,ty-L.end-16);hand(c,'arc',flip?tip:tip-aw,ty-ah,aw,ah,{flip,seed:n+2})}}}
  const bare=L.oval&&calm(c,{x:L.oval.x+40|0,y:L.oval.y+20|0,w:L.oval.w-80|0,h:L.oval.h-40|0});
  L.t.forEach(t=>plate(c,t.m,t.x,t.y,t.o||(bare?{bg:null,fg:'#fff',accent}:o)));
  if(bare)hand(c,'oval',L.oval.x,L.oval.y,L.oval.w,L.oval.h,{width:22,seed:n+1,flip:n%2===1});
  if(L.arrow)hand(c,'down',L.arrow.x,L.arrow.y,L.arrow.w,L.arrow.h,{seed:n+3,flip:n%2===1});
- return {canvas:cv,problems:bad,stick:L.stick,noArrow:L.noArrow,stickLow:!!L.stick&&L.stick.y>900}}
+ return {canvas:cv,problems:bad,soft,stick:L.stick,noArrow:L.noArrow,stickLow:!!L.stick&&L.stick.y>900}}
 // скриншот: обрезан до полезной части (screens.json), без статуса, дат и затемнения
 async function shot(id,screens){const s=screens[id];const i=await loadImg('screens/'+s.file),[x,y,w,h]=s.crop||[0,0,i.width,i.height],cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(i,x,y,w,h,0,0,w,h);return cv}
 window.Look={frame,cover,loadImg,fonts,hand,plate,measure,W,H};

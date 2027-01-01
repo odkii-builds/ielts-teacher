@@ -46,6 +46,9 @@ function series(s,facts,{now=Date.now(),prev=[],screens=null}={}){const e=[],w=[
  const acc=F.filter(f=>!f.price&&/\*[^*]+\*/.test(f.text?.join('')||'')).length+(F.some(f=>f.price)?1:0);if(acc>2)e.push('акцент на '+acc+' кадрах, можно на 1–2');
  if(F.filter(f=>f.line).length>2)e.push('линии больше чем на двух кадрах');if(F[0]?.price||F[0]?.screen)e.push('первый кадр личный, без рекламы и скриншота');
  if(s.kind==='sell'&&(F.filter(f=>f.sticker&&/ссылк/i.test(f.sticker)).length!==1||!/ссылк/i.test(F[F.length-1]?.sticker||'')))e.push('ссылка должна быть одна и на последнем кадре');
+ // один смысл: одна боль, одна функция, одно действие; цена только в серии про доступ
+ const GO=['today','placement','listening','reading','writing','review','cards','premium','trial'],S=screens||{},feat=[...new Set(F.map(f=>S[f.screen]?.feature).filter(Boolean))];
+ if(s.kind!=='personal'){if(!s.chain?.pain||!s.chain?.change||!s.chain?.action)e.push('chain: напиши боль, что меняется и действие');if(feat.length>1)e.push('в серии две разные функции: '+feat.join(', ')+'. Оставь одну');if(feat.length&&F.some(f=>f.price))e.push('цена не к месту: серия про функцию, веди пробовать её');if(s.kind==='sell'&&!GO.includes(s.go))e.push('go: раздел приложения, куда ведёт ссылка')}
  // память о шутках: в двух сериях подряд шуток нет, одна и та же не повторяется
  const J=s.joke,L=prev.map(p=>p.joke||null),last=L[L.length-1];
  if(J){if(!J.frame||!F[J.frame-1]||!J.text)e.push('joke: укажи frame и text');if(last)e.push('в прошлой серии уже была шутка: «'+last.text+'»');if(L.some(j=>j&&j.text===J.text))e.push('эта шутка уже была')}
