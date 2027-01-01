@@ -74,7 +74,7 @@
   }
   function go(step, dir) { S.step = step; store.set(); draw(dir || 1); }
   function goBack() {
-    if (S.test && S.step === 'q' && !S.answers.length) { S.test = false; return go('start', -1); }
+    if (S.test && S.step === 'q' && S.answers.length < 2) { S.test = false; S.answers = []; return go('start', -1); } // первый вопрос живёт на первом экране
     if (S.test && S.step === 'why') { S.read = null; return go('read', -1); }
     if (S.test && S.step === 'report') return go('when', -1);
     if (S.step === 'q' && S.answers.length) { S.answers.pop(); store.set(); return draw(-1); }
@@ -102,6 +102,7 @@
     root.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => show(+b.dataset.a); });
     el.querySelector('#obSkip').onclick = () => show(-1);
   }
+  const gap = (t) => esc(t).replace('___', '<span class="ob-gap" role="img" aria-label="пропуск"></span>');
   const answers = (o) => '<div class="ob-opts">' + o.map((t, i) => '<button type="button" class="ob-opt" data-a="' + i + '"><b>' + esc(t) + '</b></button>').join('') + '</div>';
 
   // Табло докручивается до балла; читалка экрана слышит только итог
@@ -114,21 +115,19 @@
   }
 
   const SCREENS = {
-    // Первый экран: маршрут и один вопрос о цели. На месте цели знак вопроса, ответ встаёт туда сам
-    start: () => ({
-      html: '<div class="ob-hero ob-first">' + route('', '?', 'сейчас', 'цель') + '<h1>Какой балл IELTS тебе нужен?</h1><p>Покажем, сколько до него осталось. 2&nbsp;минуты, без&nbsp;регистрации</p><div class="ob-goals" role="group" aria-label="Балл">' + [6.5, 7, 7.5, 8].map((v) => '<button type="button" class="ob-opt" data-goal="' + v + '"><b>' + n1(v) + '</b></button>').join('') + '</div><button type="button" class="ob-link ob-other" id="obOther">Другой балл или пока не знаю</button></div>',
-      foot: '<button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
-      on(r) {
-        mark('start'); reveal(r);
-        r.querySelectorAll('[data-goal]').forEach((x) => { x.onclick = () => {
-          r.querySelectorAll('button').forEach((y) => { y.disabled = true; }); x.classList.add('on');
-          S.target = +x.dataset.goal; mark('target'); r.querySelector('.r2').textContent = n1(S.target); r.classList.add('ob-set');
-          later(() => go('why'), REDUCE() ? 0 : 420);
-        }; });
-        r.querySelector('#obOther').onclick = () => go('target');
-        el.querySelector('#obHave').onclick = () => { mark('have'); H.login(); };
-      },
-    }),
+    // Первый экран сразу задаёт первый вопрос проверки: ответить можно, даже если человек не знает, какой балл ему нужен
+    start: () => {
+      const q = C.nextQuestion([]);
+      return {
+        html: '<div class="ob-hero ob-first"><h1>Какой у тебя балл IELTS?</h1><p>7&nbsp;вопросов, 2&nbsp;минуты и&nbsp;примерный балл. Без&nbsp;регистрации</p><section class="ob-one"><p class="ob-kick">Вопрос 1 из 7. Что поставить в пропуск?</p><h2 class="ob-q" lang="en">' + gap(q.q) + '</h2>' + answers(q.o) + '</section></div>',
+        foot: '<button type="button" class="ob-link" id="obSkip">Не знаю</button><button type="button" class="ob-link" id="obHave">У меня есть аккаунт</button>',
+        on(r) {
+          mark('start'); reveal(r);
+          answer(r, q.a, q.why, (ok) => { S.test = true; S.answers = [{ id: q.id, ok }]; S.read = null; mark('q1'); go('q'); });
+          el.querySelector('#obHave').onclick = () => { mark('have'); H.login(); };
+        },
+      };
+    },
     why: () => ({
       html: pic('why') + '<h1>Зачем тебе IELTS?</h1>' + opts('why', WHYS, S.why),
       on(r) { pick(r, 'why', (k) => { S.why = k; mark('why'); go(S.test ? 'target' : 'when'); }); },
@@ -151,7 +150,7 @@
       const q = C.nextQuestion(S.answers);
       if (!q) { S.step = 'read'; return SCREENS.read(); }
       return {
-        html: pic(q.id) + '<p class="ob-kick">Вопрос ' + (S.answers.length + 1) + ' из 7</p><h1 class="ob-q" lang="en">' + esc(q.q).replace('___', '<span class="ob-gap" role="img" aria-label="пропуск"></span>') + '</h1>' + answers(q.o),
+        html: pic(q.id) + '<p class="ob-kick">Вопрос ' + (S.answers.length + 1) + ' из 7</p><h1 class="ob-q" lang="en">' + gap(q.q) + '</h1>' + answers(q.o),
         foot: '<button type="button" class="ob-link" id="obSkip">Не знаю</button>',
         on(r) { answer(r, q.a, q.why, (ok) => { S.answers.push({ id: q.id, ok }); mark('q' + S.answers.length); go(S.answers.length < C.N ? 'q' : 'read'); }); },
       };
@@ -263,7 +262,7 @@
   window.Onboarding = {
     tint,
     init(h) { H = h; },
-    show(o) { opt = o || {}; S = C.resume(store.get(), Date.now()); if (opt.step === 'test') { if (C.STEPS.indexOf(S.step) < C.STEPS.indexOf('q') && !S.test) { S.step = 'q'; S.test = !S.when; } store.set(); } else if (opt.step) S.step = opt.step; if (opt.notice) notice = opt.notice; mount(); draw(0); },
+    show(o) { opt = o || {}; S = C.resume(store.get(), Date.now()); if (opt.step === 'test') { if (C.STEPS.indexOf(S.step) < C.STEPS.indexOf('q') && !S.test) S.step = 'start'; store.set(); } else if (opt.step) S.step = opt.step; if (opt.notice) notice = opt.notice; mount(); draw(0); },
     close, started: () => !!store.get(), forget: store.clear, open: () => !!el,
   };
 })();

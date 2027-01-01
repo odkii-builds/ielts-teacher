@@ -202,3 +202,10 @@ body:has(.auth) #pddemo{display:none}
 /* Невысокий телефон: «Подтянуть» на экране отчёта не должно уходить под кнопку */
 @media(max-height:720px){.ob[data-step=report] .ob-roll{font-size:76px;margin-bottom:2px}.ob[data-step=report] .ob-route{margin-bottom:8px}.ob[data-step=report] .ob-route .top{padding-top:8px}.ob[data-step=report] .ob-route .cap{margin-top:4px}.ob[data-step=report] h1.ob-lead{margin-bottom:6px;font-size:20px}.ob[data-step=report] .ob-gaptext{font-size:17px}.ob[data-step=report] .ob-facts div{padding:8px 0;gap:6px 16px}}
 .ob[data-step=save] .ob-cons{margin:0 0 14px}
+
+/* Первый экран: обещание и сразу первый вопрос проверки */
+.ob-one{margin-top:30px;padding-top:24px;border-top:1px solid var(--ob-line)}.ob-one .ob-kick{margin:0 0 10px}
+.ob .ob-one h2.ob-q{font-size:24px;line-height:1.35;letter-spacing:-.01em;font-weight:600;margin:0 0 20px;color:inherit}
+.ob-reveal .ob-one{animation:ob-up .45s cubic-bezier(.23,1,.32,1) .16s both}
+@media(max-height:700px){.ob-one{margin-top:18px;padding-top:16px}.ob .ob-one h2.ob-q{font-size:21px;margin-bottom:14px}.ob-one .ob-opt{min-height:52px;padding:10px 16px}}
+@media(max-height:600px){.ob-hero.ob-first h1{font-size:24px;margin-bottom:6px}.ob-one{margin-top:12px;padding-top:12px}.ob .ob-one h2.ob-q{font-size:19px;margin-bottom:10px}.ob-one .ob-opts{gap:8px}.ob-one .ob-opt{min-height:46px;padding:8px 14px}.ob[data-step=start] .ob-link{min-height:40px;padding-top:4px;padding-bottom:4px}}

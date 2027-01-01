@@ -1403,13 +1403,21 @@
   }
   const LPART = [['Бытовой разговор', 'Заполни форму: имена, числа, адреса'], ['Монолог', 'Рассказ о месте или услуге: выбор ответа, план, сопоставление'], ['Обсуждение', 'Студенты и преподаватель: мнения и задачи'], ['Лекция', 'Академическая лекция, заметки с пропусками']];
   const newSeen = (k) => { try { return !!localStorage.getItem('ielts_new_' + k); } catch (e) { return true; } };
+  // Полный тест из 40 вопросов новички бросают: пока не пройдены четыре части первого теста, зовём в следующую часть
+  const nextPart = (id) => { const t = LISTEN.tests.find((x) => x.id === id), got = new Set((P().listens || []).map((r) => r.id)); return t && !got.has(id + '/all') ? t.parts.find((x) => !got.has(id + '/' + x.n)) : null; };
+  function listenStart() {
+    const t = LISTEN.tests[0], all = (P().listens || []).some((r) => /\/all$/.test(r.id)), pt = t && !all && nextPart(t.id);
+    if (!pt) return '';
+    const first = !(P().listens || []).length;
+    return '<a class="lstart" href="#listen/' + t.id + '/' + pt.n + '"><b>' + (first ? 'Начни с короткого теста' : 'Следующая часть: Part ' + pt.n) + '</b><span>' + pt.groups.reduce((n, g) => n + g.items.length, 0) + ' вопросов, около 5 минут. ' + LPART[pt.n - 1][0] + '</span><i>' + (first ? 'Начать' : 'Продолжить') + '</i></a>';
+  }
   function viewListening() {
     try { localStorage.setItem('ielts_new_listen', '1'); } catch (e) { /* ignore */ } $$('#tmore .ndot').forEach((e) => e.remove());
     const p = P(); const best = (k) => { const rs = (p.listens || []).filter((r) => r.id === k); return rs.length ? rs.reduce((x, r) => (r.raw > x.raw ? r : x)) : null; };
     const row = (href, title, desc, tail) => '<a class="rowi" href="' + href + '"><div class="grow"><b>' + esc(title) + '</b><div class="mut" style="margin-top:2px">' + esc(desc) + '</div></div>' + (tail ? '<span class="mut">' + esc(tail) + '</span>' : '') + ico('chev', 'chev') + '</a>';
     let h = '<div class="lb-sec lb-sec-L">' + head('Аудирование', 'Как на экзамене: 4 части, 40 вопросов, запись звучит один раз') + '</div>';
     const more = window.Paid && Paid.enabled && window.Library ? '<a class="lb-card lb-more" href="#lib/L" style="margin-top:10px"><span class="m">✦</span><b>Новые тесты с британским, австралийским и американским акцентом</b><span>каждую неделю один открывается бесплатно ›</span></a>' : '';
-    h += '<h3>Полные тесты</h3>' + Shelf.grid('L', LISTEN.tests.map((t, i) => { const b = best(t.id + '/all'); return { id: t.id, n: i + 1, title: t.title, sub: t.topic, href: '#listen/' + t.id, tag: b ? b.raw + '/' + b.total : '4 части · 30 мин' }; })); h += more;
+    h += listenStart() + '<h3>Полные тесты</h3>' + Shelf.grid('L', LISTEN.tests.map((t, i) => { const b = best(t.id + '/all'); return { id: t.id, n: i + 1, title: t.title, sub: t.topic, href: '#listen/' + t.id, tag: b ? b.raw + '/' + b.total : '4 части · 30 мин' }; })); h += more;
     const t0 = LISTEN.tests[0];
     if (t0) h += '<h3>Отдельные части</h3><div class="list">' + t0.parts.map((pt, i) => '<a class="rowi" href="#" data-lpart="' + pt.n + '"><div class="grow"><b>Part ' + pt.n + ' · ' + LPART[i][0] + '</b><div class="mut" style="margin-top:2px">' + LPART[i][1] + '</div></div>' + ico('chev', 'chev') + '</a>').join('') + '</div>';
     h += '<h3>Как устроен экзамен</h3><div class="card stack"><div><b>30 минут</b> записи и ещё 10 минут на перенос ответов (на бумаге).</div><div><b>4 части по 10 вопросов</b>: разговор, монолог, обсуждение, лекция — от простого к сложному.</div><div>Запись звучит <b>один раз</b>. Перед каждой частью — 30 секунд на вопросы, после — 30 секунд на проверку.</div><div>Считаются <b>орфография</b> и лимит слов: «two» и «2» засчитываются, «teh» — нет.</div></div>';
@@ -1460,7 +1468,7 @@
     });
     if (done) {
       const raw = items.filter(ok).length; const full = !pn;
-      h += readingRing(raw, items.length, full ? E.rawToBand('listening', raw) : null) + (full ? '' : '<div class="mut" style="text-align:center;margin-top:-6px">Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.</div>') + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '')) + '<div class="stack" style="margin-top:12px"><button class="btn retry-top" id="lretry">↻ Пройти заново</button></div>';
+      h += readingRing(raw, items.length, full ? E.rawToBand('listening', raw) : null) + (full ? '' : '<div class="mut" style="text-align:center;margin-top:-6px">Одна часть — band не считаем. Пройди все четыре части, чтобы оценить уровень.</div>') + (resultOffer('L') ? '' : (window.Paid && Paid.wowHtml ? Paid.wowHtml('L') : '')) + '<div class="stack" style="margin-top:12px">' + (pn && nextPart(id) ? '<a class="btn p" href="#listen/' + id + '/' + nextPart(id).n + '" style="margin-bottom:10px">Дальше: Part ' + nextPart(id).n + '</a>' : '') + '<button class="btn' + (pn && nextPart(id) ? '' : ' retry-top') + '" id="lretry">↻ Пройти заново</button></div>';
       const words = E.listeningWords(parts, DECK);
       if (words.length) {
         h += '<section class="card stack rwords"><h3>Слова из записи</h3>' + words.map(w => '<div><b>' + esc(w.text) + '</b> · ' + esc(w.ru) + '</div>').join('') + '<button class="btn" id="ldrill">Закрепить слова</button></section>';
@@ -2011,7 +2019,7 @@
     if (n) { sess = null; save(); } return n;
   }
   const drillWords = (ids) => { cst.only = ids.slice(); cst.tab = 'drill'; cst.dmode = 'rev'; cst.dr = null; if (location.hash === '#cards') route(); else location.hash = '#cards'; };
-  window.Ctx = { userId: () => user && user.id, drillWords, wordKnown, wordTr, writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
+  window.Ctx = { listenStart, userId: () => user && user.id, drillWords, wordKnown, wordTr, writeInfo, addFromReading, findCardId: (term) => { const k = term.toLowerCase(); const c = P().cards.find((x) => x.t && x.t.toLowerCase() === k && !DECKIDS.has(x.id)); return c ? c.id : null; }, removeCard: (id) => { const p = P(); p.cards = p.cards.filter((c) => c.id !== id); sess = null; save(); }, addDiagWords, userId: () => user && user.id, P, save, paint, render: () => route(), head, back, esc, ico, toast, openSheet, closeSheet, today, uid, $, $$, E, route, get DECK() { return DECK; }, get READ() { return READ; }, get WRITING() { return WRITING; }, get LISTEN() { return LISTEN; }, get LAUDIO() { return LAUDIO; } };
   if (window.Next && Next.more.length) MORE.splice(MORE.length - 1, 0, ...Next.more);
   init();
 })();

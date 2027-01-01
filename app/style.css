@@ -430,3 +430,8 @@ mark.ans sup{font-size:10px;font-weight:800;margin-left:2px;opacity:.85}
 .rate form{display:grid;gap:10px;margin:4px 0 0}.rate form[hidden]{display:none}.rate textarea{min-height:84px}
 .rate-err{margin:8px 0 0;color:#dc2626;font-size:14px}.rate-err:empty{display:none}.rate .link{min-height:44px;color:var(--mut)}
 @media(max-width:350px){.rate-stars button{width:48px;height:48px}}
+
+/* Короткий тест аудирования для начала */
+.lstart{display:block;margin:14px 0 18px;padding:18px;border-radius:20px;background:#0045fd;color:#fff;text-decoration:none}
+.lstart b{display:block;font-size:20px;line-height:1.25}.lstart span{display:block;margin-top:6px;font-size:15px;line-height:1.4}
+.lstart i{display:inline-block;margin-top:14px;padding:11px 20px;border-radius:12px;background:#fff;color:#0045fd;font-style:normal;font-weight:600}

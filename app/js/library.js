@@ -225,7 +225,7 @@ window.Library = (function () {
     const st = d.premium ? 'Premium: открыто всё' : d.balance > 0 ? 'Можно открыть ещё ' + d.balance : d.next_free ? 'Новый бесплатный через ' + short(d.next_free.at) : done ? 'Пройдено ' + done + ' из ' + d.items.length : HOOK_SUB[SEC];
     let h = '<div class="lb-sec lb-sec-' + SEC + '">' + C.head(NAME[SEC], SUB[SEC]) + '</div>' +
       '<button class="pd-mini pd-tall lb-ban-' + SEC + '" id="lbshop"' + (d.premium ? ' data-p="1"' : '') + '><span class="st">' + HOOK_ICO[SEC] + '</span><span class="g"><b>' + esc(htext) + '</b><span class="s">' + esc(st) + '</span></span>' + (d.premium ? '' : '<span class="go">›</span>') + '</button>' +
-      '<div class="lb-grid' + (SEC === 'L' ? ' lb-list' : '') + '">' + d.items.map(card).join('') + '</div>' + (oldList.length ? oldCard(oldList) : '');
+      (SEC === 'L' && C.listenStart ? C.listenStart() : '') + '<div class="lb-grid' + (SEC === 'L' ? ' lb-list' : '') + '">' + d.items.map(card).join('') + '</div>' + (oldList.length ? oldCard(oldList) : '');
     setTimeout(() => { const o = document.getElementById('lbold'); if (o) o.onclick = () => { location.hash = '#oldreading'; }; }, 0);
     C.paint(h);
     const g = document.querySelector('.lb-grid');
