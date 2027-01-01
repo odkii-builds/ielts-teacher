@@ -5,6 +5,7 @@
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>Сторис</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,600&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:I;src:url(fonts/inter440.woff2)}@font-face{font-family:N;src:url(fonts/narrow.woff2);unicode-range:U+20-7E,U+A0}@font-face{font-family:N;src:url(fonts/narrow-rub.woff2);unicode-range:U+20BD}
 *{box-sizing:border-box;margin:0}
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 body{background:#000;color:#fff;font:16px/1.35 Inter,system-ui;height:100dvh;overflow:hidden}
@@ -16,7 +17,7 @@ button:active,label:active{transform:scale(.94);opacity:.8}
 .box{position:relative;aspect-ratio:9/16;height:100%;max-width:100%;max-height:calc(100vw*16/9);border-radius:18px;overflow:hidden;background:#141414}
 video,#sil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}video.m{transform:scaleX(-1)}
 .seg{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:4px;z-index:3}.seg i{flex:1;height:3px;border-radius:2px;background:#fff5}.seg i.on{background:#fff}
-#hint{position:absolute;top:28px;left:0;right:0;text-align:center;font-weight:600;padding:0 60px;text-shadow:0 1px 8px #000a;z-index:2}
+#hint{position:absolute;top:28px;left:0;right:0;text-align:center;font-weight:600;padding:0 60px;z-index:2}
 #deny{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;text-align:center;padding:32px}
 #snap{position:absolute;bottom:22px;left:50%;margin-left:-39px;width:78px;height:78px;border-radius:50%;border:4px solid #fff;z-index:3}
 #snap::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
@@ -28,11 +29,13 @@ video,#sil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;poi
 .pill{height:50px;padding:0 26px;border-radius:25px;background:#fff;color:#000}
 #rail{display:flex;height:100%;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}#rail::-webkit-scrollbar{display:none}
 #rail>div{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;justify-content:center;align-items:center}#rail img{height:100%;width:100%;max-height:calc(100vw*16/9);object-fit:contain;border-radius:18px}
-.x{position:absolute;top:20px;z-index:3;filter:drop-shadow(0 1px 4px #0009)}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translate(-50%,-12px);background:#fff;color:#000;font-weight:600;border-radius:22px;padding:11px 18px;opacity:0;transition:.2s ease-out;pointer-events:none;z-index:9;text-align:center;width:max-content;max-width:84vw}#toast.on{opacity:1;transform:translate(-50%,0)}
+.x{position:absolute;top:20px;z-index:3}
+#toast{display:block;border:0;margin:0;bottom:auto;right:auto;position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translate(-50%,-12px);background:#fff;color:#000;font-weight:600;border-radius:22px;padding:11px 18px;opacity:0;transition:.2s ease-out;pointer-events:none;z-index:9;text-align:center;width:max-content;max-width:84vw}#toast.on{opacity:1;transform:translate(-50%,0)}
 dialog{border:0;color:#fff;background:#1c1c1e;border-radius:22px 22px 0 0;width:100%;max-width:520px;margin:auto auto 0;padding:20px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}dialog::backdrop{background:#0008}
 dialog form{display:flex;gap:10px;margin-top:12px}input[type=text]{flex:1;min-width:0;height:50px;padding:0 16px;border-radius:25px;border:0;background:#2c2c2e;color:#fff;font:16px Inter,system-ui}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.need{background:#1c1c1e;padding:40px;text-align:center;font-weight:600;font-size:18px}#tip{min-height:22px;margin-top:8px;text-align:center;font-size:14px;color:#ffffffa8;padding:0 16px}
+textarea{width:100%;padding:14px 16px;border-radius:18px;border:0;background:#2c2c2e;color:#fff;font:16px/1.4 Inter,system-ui;resize:none}#enote{color:#ffb4b4;font-size:14px;margin-top:8px}small{color:#ffffffa8;font-size:13px}#memes{display:flex;gap:10px;overflow-x:auto;margin:12px 0 4px}#memes button{flex:none;width:84px;font-size:12px;font-weight:400}#memes img{width:84px;height:84px;object-fit:cover;border-radius:12px;display:block;margin-bottom:4px}.row{display:flex;justify-content:space-between;align-items:center;margin-top:22px}.row label{background:#2c2c2e;border-radius:22px;padding:12px 18px}#joke{color:#ffffffa8;font-size:14px}
 </style>
 <main id="cam" class="view">
  <div class="stage"><div class="box"><video playsinline muted autoplay></video><svg id="sil" viewBox="0 0 90 160"></svg><div class="seg" id="seg"></div><div id="hint"></div>
@@ -45,11 +48,12 @@ dialog form{display:flex;gap:10px;margin-top:12px}input[type=text]{flex:1;min-wi
 </main>
 <main id="rev" class="view" hidden>
  <div class="stage"><div class="seg" id="rseg"></div><button class="ic x" id="back" style="left:6px" aria-label="К камере"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-  <button class="ic x" id="idea" style="right:6px" aria-label="Идея для сторис"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-.5 1-.5 1h-6s.1-.5-.5-1z"/></svg></button><div id="rail"></div></div>
+  <button class="ic x" id="idea" style="right:6px" aria-label="Идея для сторис"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-.5 1-.5 1h-6s.1-.5-.5-1z"/></svg></button><button class="ic x" id="edit" style="right:54px" aria-label="Изменить текст"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button><div id="rail"></div></div><div id="tip"></div>
  <div class="bar"><button class="ic" id="redo" aria-label="Переснять этот кадр"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button class="pill" id="share">Поделиться</button>
   <button class="ic" id="link" aria-label="Скопировать ссылку для стикера"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.700l1-1"/></svg></button></div>
 </main>
-<dialog id="sheet"><b>Идея для следующих сторис</b><form method="dialog"><input type="text" id="note" placeholder="Что было интересного?" enterkeyhint="send"><button class="pill" id="send">Ок</button></form></dialog>
-<div id="toast" role="status"></div>
-<script src="app.js"></script></html>
+<dialog id="sheet"><b>Идея для следующих сторис</b><form method="dialog"><input type="text" id="note" placeholder="Что было интересного?" enterkeyhint="send"><button class="pill" id="send">Ок</button></form><div class="row"><b>Мои мемы</b><label>Добавить<input type="file" id="meme" accept="image/*" hidden></label></div><div id="memes"></div><div id="joke"></div></dialog>
+<dialog id="esheet"><b>Текст на кадре</b><form method="dialog" style="display:block"><textarea id="etext" rows="4"></textarea><div id="enote"></div><div class="row"><small>Пустая строка делит плашки</small><button class="pill">Готово</button></div></form></dialog>
+<div id="toast" role="status" popover="manual"></div>
+<script src="lib/freehand.js"></script><script src="check.js"></script><script src="look.js"></script><script src="zones.js"></script><script src="app.js"></script></html>
