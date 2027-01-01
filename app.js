@@ -1,10 +1,12 @@
 const SB='https://imbodvcjursddpljmpsx.supabase.co',KEY='sb_publishable_uUC5dwKQTpMf1lpM1eSsXw_9mC0YSIr',LINK='https://ielts.odkii-builds.ru/?utm_source=instagram&utm_medium=story&utm_campaign=ny2027';
-const POSES={smile:['Улыбнись, смотри в камеру','smile',null],think:['Задумайся: палец у подбородка, взгляд вверх','flat',['🤔',56,84]],
-thumbs_up:['Палец вверх и улыбка','smile',['👍',72,88]],thumbs_down:['Палец вниз, сомневайся','sad',['👎',72,88]],point_down:['Покажи пальцем вниз, лёгкая улыбка','smile',['👇',68,94]]};
+// поза: подсказка, рот, [рука,x,y], сдвиг силуэта вниз; rear — снимаем жизнь вокруг задней камерой
+const POSES={smile:['Улыбнись','smile'],think:['Задумайся','flat',['🤔',56,84]],wow:['Удивись','wow'],
+thumbs_up:['Палец вверх','smile',['👍',72,92]],thumbs_down:['Палец вниз','sad',['👎',72,92]],point_up:['Покажи пальцем вверх','smile',['☝️',74,80]],point_down:['Покажи пальцем вниз','smile',['👇',68,94]],
+peek:['Лицо внизу, сверху пусто','flat',null,68],place:['Сними, что вокруг: окно, стол, улицу',null,null,0,1]};
 const $=s=>document.querySelector(s),H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
 const day=new Date().toLocaleDateString('sv-SE');
 const k=new URLSearchParams(location.hash.slice(1)).get('k')||localStorage.k||'';try{localStorage.k=k}catch{}
-let plan,slot=new Date().getHours()<15?'morning':'evening',files=[],shot=0,front=true,stream,photos={};
+let single=false,plan,slot=new Date().getHours()<15?'morning':'evening',files=[],shot=0,front=true,stream,photos={},frames=[];
 // фото живут только на телефоне (IndexedDB)
 const db=new Promise(r=>{const q=indexedDB.open('stories',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)});
 const put=async(p,b)=>{photos[p]=b;const d=await db;d&&d.transaction('p','readwrite').objectStore('p').put(b,day+':'+p)};
@@ -13,16 +15,18 @@ async function load(){
  const base=await fetch('plan.json').then(r=>r.json());plan=base;let from=base.day;
  try{const rows=await fetch(SB+'/rest/v1/stories_plan?select=day,plan&day=lte.'+day+'&order=day.desc&limit=1',{headers:H}).then(r=>r.json());
   if(rows[0]&&rows[0].day>=base.day){plan=rows[0].plan;from=rows[0].day}}catch{}
- $('#status').textContent=from===day?'план на сегодня':'свежего плана нет, это от '+from;
  for(const p in POSES){const b=await get(p);if(b)photos[p]=b}
- draw()}
+ if(from!==day)toast('Свежего плана нет, показываю от '+from.slice(8)+'.'+from.slice(5,7));
+ start()}
 const img=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
 function cover(c,i,x,y,w,h){const s=Math.max(w/i.width,h/i.height),sw=w/s,sh=h/s;c.drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,x,y,w,h)}
 const F=(px)=>`400 ${px}px Inter,system-ui`;
-// слова рисуем по одному: пробел уже обычного, как в Instagram
-const width=(c,l,px)=>l.split(' ').reduce((s,w)=>s+c.measureText(w).width,0)+(l.split(' ').length-1)*px*.21;
-function words(c,l,cx,y,px){let x=cx-width(c,l,px)/2;c.textAlign='left';for(const w of l.split(' ')){c.fillText(w,x,y);x+=c.measureText(w).width+px*.21}}
-function wrap(c,t,max,px){const out=[];for(const p of t.split('\n')){let l='';for(const w of p.split(' ')){const n=l?l+' '+w:w;if(width(c,n,px)>max&&l){out.push(l);l=w}else l=n}out.push(l)}return out}
+// слова рисуем по одному: пробел уже обычного, как в Instagram. *слово* = синяя плашка-акцент, _слово_ = красная
+const chip=w=>/^[*_].+[*_]$/.test(w),ww=(c,w,px)=>chip(w)?c.measureText(w.slice(1,-1)).width+px*.5:c.measureText(w).width;
+const width=(c,l,px)=>l.split(' ').reduce((s,w)=>s+ww(c,w,px),0)+(l.split(' ').length-1)*px*.21;
+function words(c,l,cx,y,px){let x=cx-width(c,l,px)/2;c.textAlign='left';const fg=c.fillStyle;for(const w of l.split(' ')){const q=ww(c,w,px);
+ if(chip(w)){c.fillStyle=w[0]==='*'?'#0095f6':'#ff3250';c.beginPath();c.roundRect(x,y-px*.66,q,px*1.27,12);c.fill();c.fillStyle='#fff';c.fillText(w.slice(1,-1),x+px*.25,y);c.fillStyle=fg}else c.fillText(w,x,y);x+=q+px*.21}}
+function wrap(c,t,max,px){t=t.replace(/([*_])([^*_\n]+)\1([,.!?:]?)/g,(m,q,w,e)=>q+w.replace(/ /g,'\u00a0')+e+q);const out=[];for(const p of t.split('\n')){let l='';for(const w of p.split(' ')){const n=l?l+' '+w:w;if(width(c,n,px)>max&&l){out.push(l);l=w}else l=n}out.push(l)}return out}
 // одна фигура на весь абзац: скругления наружу и внутрь, близкие по ширине строки выравниваются
 function plate(c,t,cy,o={}){const px=o.px||48,lh=px*1.27,pad=px*.45,r=15;c.font=F(px);c.textBaseline='middle';
  const ls=wrap(c,t,o.max||860,px),w=ls.map(l=>width(c,l,px)+pad*2);
@@ -45,47 +49,79 @@ function banner(c,y){const x=90,w=900,h=380,g=c.createLinearGradient(x,y,x+w,y+h
  for(let i=0;i<40;i++){c.fillStyle='#fff9';c.beginPath();c.arc(x+(i*137)%w,y+130+(i*89)%230,2+i%3,0,7);c.fill()}
  c.textAlign='left';c.textBaseline='middle';c.font='600 84px Inter,system-ui';c.fillStyle='#f9a8d4';c.fillText('−30%',x+50,y+210);const q=c.measureText('−30% ').width;
  c.fillStyle='#fff';c.font='600 62px Inter,system-ui';c.fillText('на Premium',x+50+q,y+214);c.font=F(38);c.fillStyle='#cbd5f5';c.fillText('Новогодняя скидка до 7 января',x+50,y+305);c.restore()}
+// стрелка дугой к скриншоту и круг от руки — как в его сторис
+function swoop(c,y){c.save();c.translate(0,y);c.strokeStyle='#fff';c.lineWidth=24;c.lineCap=c.lineJoin='round';c.shadowColor='#0005';c.shadowBlur=8;c.beginPath();c.moveTo(150,215);c.bezierCurveTo(230,10,470,-20,640,135);c.moveTo(560,0);c.lineTo(645,138);c.lineTo(525,105);c.stroke();c.restore()}
+function circled(c,t,cy){const px=60;c.font=F(px);c.textBaseline='middle';const ls=wrap(c,t,720,px),rx=Math.max(...ls.map(l=>width(c,l,px)))/2+85,ry=ls.length*38+75;
+ c.save();c.strokeStyle='#fff';c.lineWidth=18;c.lineCap=c.lineJoin='round';c.shadowColor='#0005';c.shadowBlur=8;c.beginPath();for(let i=0;i<=60;i++){const a=-1.9+i/60*6.75,k=1.06-i/60*.12;c.lineTo(540+Math.cos(a)*rx*k,cy+Math.sin(a)*ry*k)}c.stroke();
+ c.fillStyle='#fff';ls.forEach((l,n)=>words(c,l,540,cy+(n-(ls.length-1)/2)*74,px));c.restore();return cy+ry*1.06}
+function shot2(c,i,x,y,w,h,deg){c.save();c.translate(x,y);c.rotate(deg*Math.PI/180);c.shadowColor='#0006';c.shadowBlur=40;c.fillStyle='#fff';c.beginPath();c.roundRect(0,0,w,h,36);c.fill();c.shadowBlur=0;c.clip();c.drawImage(i,0,0,i.width,i.width*h/w,0,0,w,h);c.restore()}
+// фон всегда живое фото: нужное → похожее → любое за сегодня
+const ALT={place:['peek','smile'],peek:['point_down','thumbs_up','smile'],point_down:['point_up','peek'],point_up:['point_down','thumbs_up'],thumbs_up:['smile','point_up'],wow:['think','smile'],think:['smile'],thumbs_down:['think'],smile:['thumbs_up']};
+const bg=f=>{const p=f.photo||(f.paywall?'peek':'place');return [p,...(ALT[p]||[]),...Object.keys(photos)].find(x=>photos[x])};
+const wants=f=>f.photo||(f.paywall?'peek':'place');
 async function render(f){const cv=document.createElement('canvas');cv.width=1080;cv.height=1920;const c=cv.getContext('2d',{willReadFrequently:true});
- const g=c.createLinearGradient(0,0,1080,1920);g.addColorStop(0,'#0048ff');g.addColorStop(1,'#7b3fe4');c.fillStyle=g;c.fillRect(0,0,1080,1920);let need=null;
- if(f.paywall){ // сверху мысль и скидка, нижняя треть пустая под стикер-ссылку
-  plate(c,f.text,270);banner(c,440);plate(c,'349 ₽/мес',900,{bg:'#0095f6',fg:'#fff',px:60});plate(c,'вместо 499 ₽',988,{bg:'#ff3250',fg:'#fff',px:40});
-  arrow(c,540,1060,240);return {blob:await jpg(cv),need}}
- if(f.screen){const i=await img('screens/'+f.screen+'.jpg');const y=plate(c,f.text,230)+(f.small?110:50);if(f.small)small(c,f.small,y-55);
-  const h=1860-y,w=Math.min(900,i.width*h/i.height);c.save();c.beginPath();c.roundRect(540-w/2,y,w,h,44);c.clip();cover(c,i,540-w/2,y,w,h);c.restore();return {blob:await jpg(cv),need}}
- if(photos[f.photo]){const u=URL.createObjectURL(photos[f.photo]);cover(c,await img(u),0,0,1080,1920);URL.revokeObjectURL(u);saturate(c,1.25)}else need=f.photo;
- const y=plate(c,f.text,360);
- if(f.emoji){c.font='130px system-ui';c.textAlign='center';c.fillText(f.emoji,900,y+30)}
+ const p=bg(f),need=!p;c.fillStyle='#2a2a2d';c.fillRect(0,0,1080,1920);
+ if(p){const u=URL.createObjectURL(photos[p]);cover(c,await img(u),0,0,1080,1920);URL.revokeObjectURL(u);saturate(c,1.25)}
+ const o=f.dark?{bg:'#000',fg:'#fff'}:{};let y;
+ if(f.paywall){ // цена, баннер, стрелка и пустое место под стикер-ссылку; лицо внизу
+  y=plate(c,f.text,270);y=plate(c,'Premium сейчас *349₽/мес*',y+70);plate(c,'вместо 499₽',y+32,{bg:'#ff3250',fg:'#fff',px:38,x:760});banner(c,y+75);arrow(c,540,y+475,150);return {blob:await jpg(cv),need}}
+ if(f.screen){const i=await img('screens/'+f.screen+'.jpg');y=plate(c,f.text,300,o);if(f.small){small(c,f.small,y+48);y+=70}
+  if(p==='place'||need){ // скриншот наклонён и уходит за край кадра
+   if(f.screen2)shot2(c,await img('screens/'+f.screen2+'.jpg'),-330,y+390,720,1480,7);swoop(c,y+45);shot2(c,i,f.screen2?345:200,y+(f.screen2?330:300),760,1560,-5)}
+  else shot2(c,i,190,y+45,700,560,0); // на фото с лицом: карточка между текстом и головой
+  return {blob:await jpg(cv),need}}
+ y=f.circle?circled(c,f.text,400):plate(c,f.text,360,o);
+ if(f.emoji){c.font='130px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#000';c.fillText(f.emoji,900,y+30)}
  if(f.small)small(c,f.small,y+60);
- if(need){c.font=F(40);c.fillStyle='#fff';words(c,'нет фото',540,1100,40)}
+ if(f.arrow)arrow(c,540,y+(f.small?120:50),240);
  return {blob:await jpg(cv),need}}
 const jpg=cv=>new Promise(r=>cv.toBlob(r,'image/jpeg',.93));
-let seq=0;
-async function draw(){const my=++seq,p=plan[slot];document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===slot));
- $('#idea').textContent=p.idea;await document.fonts.load('48px Inter').catch(()=>{});await document.fonts.load('600 38px Inter').catch(()=>{});
- const box=document.createDocumentFragment(),out=[];
- for(const [n,f] of p.frames.entries()){const {blob,need}=await render(f);const file=new File([blob],`${slot}-${n+1}.jpg`,{type:'image/jpeg'});if(!need)out.push(file);
-  const d=document.createElement('div'),i=new Image();i.src=URL.createObjectURL(blob);i.onclick=()=>share([file]);d.append(i);
-  const s=document.createElement('small');s.textContent=(n+1)+(f.paywall?' · стикер-ссылка «Забрать скидку» под стрелку':'');d.append(s);box.append(d)}
- if(my!==seq)return;files=out;$('#frames').replaceChildren(box);$('#share').textContent=`Поделиться всеми (${out.length}/${p.frames.length})`}
-async function share(fs){if(!fs.length)return alert('Сначала сделай фото');if(navigator.canShare?.({files:fs}))try{await navigator.share({files:fs})}catch{}
+// ---- интерфейс: камера → просмотр как в сторис
+let tt;const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)};
+const shots=()=>plan[slot].shots,segs=(el,n,on)=>el.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<=on?'on':''}"></i>`).join('');
+const show=v=>{$('#cam').hidden=v!=='cam';$('#rev').hidden=v!=='rev'};
+function start(){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===slot));
+ shot=shots().findIndex(p=>!photos[p]);single=false;if(shot<0){shot=0;review()}else camera()}
+let seq=0,at=0;
+async function review(go=0){stop();show('rev');const my=++seq,p=plan[slot];at=go;segs($('#rseg'),p.frames.length,go);$('#share').textContent='Готовлю…';$('#rail').replaceChildren();
+ await Promise.all([document.fonts.load('48px Inter'),document.fonts.load('600 62px Inter')]).catch(()=>{});
+ const out=[];for(const [n,f] of p.frames.entries()){const {blob,need}=await render(f);if(my!==seq)return;
+  if(!need)out.push(new File([blob],`${slot}-${n+1}.jpg`,{type:'image/jpeg'}));
+  const d=document.createElement('div'),i=new Image();i.src=URL.createObjectURL(blob);i.alt='Кадр '+(n+1)+': '+f.text;d.append(i);$('#rail').append(d);if(n===go)$('#rail').scrollLeft=go*$('#rail').clientWidth}
+ files=out;$('#share').textContent=out.length?'Поделиться':'Снять фото'}
+$('#rail').onscroll=()=>{const n=Math.round($('#rail').scrollLeft/($('#rail').clientWidth||1));if(n!==at){at=n;segs($('#rseg'),plan[slot].frames.length,n)}};
+async function share(fs){if(navigator.canShare?.({files:fs}))try{await navigator.share({files:fs})}catch{}
  else fs.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()})}
-function pose(){const id=plan[slot].shots[shot],[hint,mouth,hand]=POSES[id];$('#hint').textContent=`${shot+1}/${plan[slot].shots.length} · ${hint}`;
- const m={smile:'M38 66 Q45 74 52 66',flat:'M39 69 L51 67',sad:'M39 70 Q45 65 51 70'}[mouth];
- $('#sil').innerHTML=`<g transform="translate(0 24)" fill="none" stroke="#fff" stroke-width=".8" stroke-dasharray="3 2" opacity=".85"><ellipse cx="45" cy="53" rx="19" ry="25"/><path d="M37 77v8C24 89 9 95 5 120v40M53 77v8c13 4 28 10 32 35v40"/><circle cx="37" cy="49" r="2.5"/><circle cx="53" cy="49" r="2.5"/><path d="${m}"/>${hand?`<circle cx="${hand[1]}" cy="${hand[2]}" r="11"/>`:''}</g>${hand?`<text x="${hand[1]}" y="${hand[2]+29}" font-size="14" text-anchor="middle">${hand[0]}</text>`:''}`}
-async function camera(){stream?.getTracks().forEach(t=>t.stop());const v=$('video');
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1080}}})}
- catch{return alert('Нет доступа к камере. Разреши в настройках или возьми фото из галереи.')}
- v.srcObject=stream;v.className=front?'m':'';$('#cam').style.display='flex';pose()}
-function stop(){stream?.getTracks().forEach(t=>t.stop());$('#cam').style.display='none';draw()}
-$('#open').onclick=()=>{shot=0;camera()};$('#close').onclick=stop;$('#flip').onclick=()=>{front=!front;camera()};
-$('#snap').onclick=async()=>{const v=$('video');if(!v.videoWidth)return;const cv=document.createElement('canvas');cv.width=1080;cv.height=1920;const c=cv.getContext('2d');
- if(front){c.translate(1080,0);c.scale(-1,1)}const s=Math.max(1080/v.videoWidth,1920/v.videoHeight);c.drawImage(v,(1080-v.videoWidth*s)/2,(1920-v.videoHeight*s)/2,v.videoWidth*s,v.videoHeight*s);
- const id=plan[slot].shots[shot];await put(id,await new Promise(r=>cv.toBlob(r,'image/jpeg',.92)));if(++shot<plan[slot].shots.length)pose();else stop()};
-$('#file').onchange=async e=>{const list=plan[slot].shots,miss=list.filter(p=>!photos[p]),to=miss.length?miss:list;
- for(const [n,f] of [...e.target.files].slice(0,to.length).entries())await put(to[n],f);e.target.value='';draw()};
-$('#tabs').onclick=e=>{if(e.target.dataset.s){slot=e.target.dataset.s;draw()}};
-$('#share').onclick=()=>share(files);
-$('#link').onclick=e=>navigator.clipboard.writeText(LINK).then(()=>e.target.textContent='Скопировано ✓');
-$('#send').onclick=async()=>{const t=$('#note').value.trim();if(!t)return;const r=await fetch(SB+'/rest/v1/rpc/stories_note',{method:'POST',headers:H,body:JSON.stringify({k,t})}).catch(()=>null);
- if(r?.ok&&await r.json()){$('#note').value='';$('#note').placeholder='Сохранил ✓'}else alert('Не сохранилось: открой сайт по своей личной ссылке')};
+function pose(){const id=shots()[shot],[hint,mouth,hand,dy=24,rear]=POSES[id]||POSES.smile;$('#hint').textContent=hint;segs($('#seg'),single?1:shots().length,single?0:shot);
+ const m={smile:'M38 66 Q45 74 52 66',flat:'M39 69 L51 67',sad:'M39 70 Q45 65 51 70',wow:'M41 68a4 5 0 1 0 8 0a4 5 0 1 0-8 0'}[mouth];
+ $('#sil').innerHTML=rear?'':`<g transform="translate(0 ${dy})" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round" stroke-dasharray="2.5 2.5" opacity=".7"><ellipse cx="45" cy="53" rx="19" ry="25"/><path d="M37 77v8C24 89 9 95 5 120v40M53 77v8c13 4 28 10 32 35v40"/><path d="${m}"/></g>${hand?`<text x="${hand[1]}" y="${hand[2]+29}" font-size="15" text-anchor="middle" opacity=".9">${hand[0]}</text>`:''}`;
+ const last=Object.keys(photos).pop(),l=$('#last');l.classList.toggle('has',!!last);if(last){URL.revokeObjectURL(l.u);l.u=URL.createObjectURL(photos[last]);l.style.backgroundImage=`url(${l.u})`}}
+const stop=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null};
+let camSeq=0;
+async function open(){const my=++camSeq;stop();const v=$('video');let s;
+ try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1080}}})}catch{$('#deny').hidden=false;$('#snap').hidden=true;return}
+ if(my!==camSeq||$('#cam').hidden)return s.getTracks().forEach(t=>t.stop());
+ $('#deny').hidden=true;$('#snap').hidden=false;stream=s;v.srcObject=s;v.className=front?'m':''}
+function camera(){show('cam');front=!POSES[shots()[shot]]?.[4];pose();return open()}
+async function next(){if(single)return review(at);shot=shots().findIndex((p,i)=>i>shot&&!photos[p]);
+ if(shot<0){shot=shots().findIndex(p=>!photos[p]);if(shot<0){shot=0;return review()}}
+ const f=!POSES[shots()[shot]]?.[4];pose();if(f!==front){front=f;open()}}
+$('#retry').onclick=open;$('#flip').onclick=()=>{front=!front;open()};
+let busy=false;
+$('#snap').onclick=async()=>{const v=$('video');if(!v.videoWidth||busy)return;busy=true;try{const fl=$('#flash');fl.className='';void fl.offsetWidth;fl.className='go';
+ const cv=document.createElement('canvas');cv.width=1080;cv.height=1920;const c=cv.getContext('2d');if(front){c.translate(1080,0);c.scale(-1,1)}const s=Math.max(1080/v.videoWidth,1920/v.videoHeight),w=v.videoWidth*s,h=v.videoHeight*s;c.drawImage(v,(1080-w)/2,(1920-h)/2,w,h);
+ await put(shots()[shot],await jpg(cv));await next()}finally{busy=false}};
+$('#file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+ if(fs.length===1||single){await put(shots()[shot],fs[0]);return next()}
+ const miss=shots().filter(p=>!photos[p]),to=miss.length>=fs.length?miss:shots();for(const [n,f] of fs.slice(0,to.length).entries())await put(to[n],f);start()};
+$('#tabs').onclick=e=>{if(e.target.dataset.s){slot=e.target.dataset.s;start()}};
+$('#last').onclick=()=>review();
+$('#back').onclick=()=>{single=false;shot=Math.max(0,shots().findIndex(p=>!photos[p]));camera()};
+$('#redo').onclick=()=>{const w=wants(plan[slot].frames[at]),i=shots().indexOf(w);single=true;shot=Math.max(0,i);camera()};
+$('#share').onclick=()=>files.length?share(files):$('#share').textContent==='Снять фото'&&$('#back').click();
+$('#link').onclick=()=>navigator.clipboard.writeText(LINK).then(()=>toast('Ссылка скопирована'),()=>toast('Не скопировалось'));
+$('#idea').onclick=()=>$('#sheet').showModal();$('#sheet').onclick=e=>{if(e.target.id==='sheet')e.target.close()};
+$('#sheet form').onsubmit=async()=>{const t=$('#note').value.trim();if(!t)return;const r=await fetch(SB+'/rest/v1/rpc/stories_note',{method:'POST',headers:H,body:JSON.stringify({k,t})}).catch(()=>null);
+ if(r?.ok&&await r.json()){$('#note').value='';toast('Записал')}else toast('Не сохранилось: открой сайт по личной ссылке')};
+document.addEventListener('visibilitychange',()=>{if(!plan||$('#cam').hidden)return;document.hidden?stop():open()});
 load();
