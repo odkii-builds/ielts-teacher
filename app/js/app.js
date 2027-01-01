@@ -1711,7 +1711,7 @@
   // На этом устройстве уже входили: показываем обычный вход, а не знакомство
   const knownDevice = () => { try { return Object.keys(localStorage).some((k) => /^ielts_v2_[0-9a-f-]{16,}$/i.test(k)); } catch (e) { return false; } };
   // Ссылка на раздел с нового телефона: сначала знакомство и регистрация, потом сам раздел
-  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'review', 'cards'].includes(Cloud.destination());
+  const toSection = () => !Cloud.giftCode() && ['reading', 'listening', 'writing', 'review', 'cards', 'trial'].includes(Cloud.destination());
   const wantOnboarding = () => !!window.Onboarding && !skipOb && (!Cloud.hasDestination() || toSection()) && (obForce || !knownDevice());
   function showOnboarding(o) {
     $('#tabs').hidden = true; closeSheet(true); stopSpeech();
