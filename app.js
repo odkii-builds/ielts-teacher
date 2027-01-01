@@ -65,7 +65,7 @@ async function keep(imgs){const old=post(slot),p={id:sid(slot),day:plan.day,slot
 const mini=cv=>{const m=document.createElement('canvas');m.width=540;m.height=960;m.getContext('2d').drawImage(cv,0,0,540,960);return new Promise(r=>m.toBlob(r,'image/jpeg',.82))};
 function start(){shot=shots().findIndex(p=>!photos[p]);single=false;if(plan[slot].frames.every((f,n)=>photos[key(f,n)])){shot=0;review()}else{shot=Math.max(0,shot);camera()}}
 // свой текст: правится в кадре и живёт до конца дня
-const ek=()=>'t:'+plan.day+':'+slot;const mine=()=>{try{return JSON.parse(localStorage[ek()]||'{}')}catch{return {}}};
+const ek=()=>'t:'+plan.day+':'+slot+':'+plan[slot].idea;const mine=()=>{try{return JSON.parse(localStorage[ek()]||'{}')}catch{return {}}};
 const cur=()=>{const m=mine();return {...plan[slot],frames:plan[slot].frames.map((f,i)=>m[i]&&!f.price?{...f,text:m[i]}:f)}};
 let seq=0,at=0;
 const tip=()=>{const f=plan[slot].frames[at],n=notes[at];let t=f?.sticker&&!bad[at]&&n?'Поставь стикер: '+f.sticker:'';if(t&&n.noArrow)t=t.replace(/ под стрелку.*$/,n.stickLow?' внизу, под лицом':' под текстом');if(n?.soft?.length&&!bad[at]){const w=n.soft[0][0].toUpperCase()+n.soft[0].slice(1)+', можно переснять';t=t?t+'. '+w:w}$('#tip').textContent=t};
@@ -125,7 +125,7 @@ $('#back').onclick=()=>home();
 const redo=()=>{if($('#share').textContent==='Готовлю…')return;single=true;camera()};$('#redo').onclick=redo;
 $('#share').onclick=()=>{if(files.length)return share(files);const n=bad.findIndex(Boolean);if(n>=0&&$('#share').textContent!=='Готовлю…'){at=n;redo()}};
 // метка по дате и серии. Приложение запоминает src (до 24 знаков), utm нужны внешней аналитике
-const link=()=>{const t={morning:'utro',evening:'vecher'}[slot];return 'https://ielts.odkii-builds.ru/?'+new URLSearchParams({...(plan[slot].go&&{go:plan[slot].go}),src:'story_'+day.replaceAll('-','')+'_'+t,utm_source:'instagram',utm_medium:'story',utm_campaign:day+'_'+t})};
+const link=()=>{const t={morning:'utro',evening:'vecher'}[slot];return 'https://ielts.odkii-builds.ru/?'+new URLSearchParams({...(plan[slot].go&&plan[slot].go!=='start'&&{go:plan[slot].go}),src:'story_'+day.replaceAll('-','')+'_'+t,utm_source:'instagram',utm_medium:'story',utm_campaign:day+'_'+t})};
 $('#link').onclick=()=>navigator.clipboard.writeText(link()).then(()=>toast('Ссылка с меткой '+dm(day)+' скопирована'),()=>toast('Не скопировалось'));
 // папка мемов: свои картинки, на сервер уходит только подпись, чтобы агент знал, что есть
 const folder=()=>{$('#memes').replaceChildren(...memes.map(m=>{const b=document.createElement('button'),i=new Image();i.src=URL.createObjectURL(m.blob);i.alt='';const t=document.createElement('span');t.textContent=m.title;b.append(i,t);b.onclick=async()=>{if(!confirm('Убрать мем «'+m.title+'»?'))return;await store('m',o=>o.delete(m.id),'readwrite');memes=memes.filter(x=>x!==m);rpc('stories_meme',{k,i:m.id,t:''});folder()};return b}));

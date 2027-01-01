@@ -6,5 +6,6 @@
  "goal": {"file": "goal.jpg", "crop": [0, 716, 780, 690], "about": "выбор цели, балл 7.0", "feature": "уровень"},
  "cards": {"file": "cards.jpg", "crop": [0, 170, 780, 840], "about": "карточка слова с примером", "feature": "слова"},
  "essay_err": {"file": "essay2.jpg", "crop": [0, 244, 780, 392], "about": "абзац эссе, 7 ошибок зачёркнуты", "feature": "эссе"},
- "essay_fix": {"file": "essay2.jpg", "crop": [0, 636, 780, 386], "about": "тот же абзац исправлен", "feature": "эссе"}
+ "essay_fix": {"file": "essay2.jpg", "crop": [0, 636, 780, 386], "about": "тот же абзац исправлен", "feature": "эссе"},
+ "plan20": {"file": "plan20.jpg", "crop": [0, 530, 1170, 1150], "about": "выбор 20 минут в день и план: карточки 5 минут, один абзац 15 минут", "feature": "план"}
 }
